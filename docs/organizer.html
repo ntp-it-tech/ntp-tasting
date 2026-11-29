@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizer — National Tasting</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><span id="who">Organizer</span></header>
+<main>
+  <!-- Sign in -->
+  <section id="signin" data-view>
+    <h2>Organizer sign-in</h2>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email">
+    <button id="sendCode">Email me a code</button>
+    <div id="codeBox" hidden>
+      <label for="code">6-digit code</label>
+      <input id="code" inputmode="numeric" maxlength="6">
+      <button id="verify">Sign in</button>
+    </div>
+  </section>
+
+  <!-- Events list -->
+  <section id="events" data-view hidden>
+    <h2>Your tastings</h2>
+    <div id="eventList"></div>
+    <label for="newDate">New tasting date</label>
+    <input id="newDate" type="date">
+    <button id="create">Create tasting</button>
+    <button class="secondary" id="signout">Sign out</button>
+  </section>
+
+  <!-- One event -->
+  <section id="event" data-view hidden>
+    <button class="secondary" id="back">← All tastings</button>
+    <h2 id="evTitle"></h2>
+    <div class="card">
+      <strong>Status:</strong> <span id="evStatus"></span><br>
+      <button class="secondary" data-status="open">Open scoring</button>
+      <button class="secondary" data-status="closed">Close scoring</button>
+      <button class="secondary" data-status="revealed">Reveal results</button>
+    </div>
+
+    <div class="card">
+      <strong>Tasting link for members</strong> — PIN <strong id="evPin"></strong>
+      <input id="evLink" readonly onclick="this.select()">
+      <button class="secondary" id="copyLink">Copy link</button>
+      <button class="secondary" id="newLink">New link + PIN</button>
+    </div>
+
+    <div class="card">
+      <strong>Wines</strong> <span class="muted">(tick in tasting order — A, B, C…)</span>
+      <div id="wineChoices" class="checklist"></div>
+      <button id="saveWines">Save wines</button>
+    </div>
+
+    <div class="card">
+      <strong>Offline kit</strong> <span class="muted">(no internet at your event)</span><br>
+      <button id="kit">Download presentation + score sheet (PDF)</button>
+    </div>
+
+    <div class="card">
+      <strong>Enter scores</strong> <span class="muted">(from paper sheets, or live)</span>
+      <div style="overflow-x:auto"><table id="grid"></table></div>
+      <button class="secondary" id="addRow">Add taster</button>
+      <button id="saveGrid">Save scores</button>
+    </div>
+
+    <div class="card">
+      <strong>Results</strong> <button class="secondary" id="refresh">Refresh</button>
+      <div id="stats"></div>
+    </div>
+  </section>
+
+  <div id="msg"></div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script>
+let current = null, allWines = [], order = [];
+
+// ---------- Sign in ----------
+$('#sendCode').onclick = async () => {
+  try { await api('requestCode', { email: $('#email').value }); $('#codeBox').hidden = false;
+        msg('If that email is registered, a code is on its way.'); }
+  catch (e) { msg(e.message, true); }
+};
+$('#verify').onclick = async () => {
+  try { Session.set(await api('verifyCode', { email: $('#email').value, code: $('#code').value })); start(); }
+  catch (e) { msg(e.message, true); }
+};
+$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); show('signin'); };
+
+async function start() {
+  const s = Session.get();
+  if (!s) return show('signin');
+  $('#who').textContent = `${s.chapterName} — ${s.name || s.email}`;
+  try { allWines = await orgApi('listWines'); await loadEvents(); }
+  catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
+}
+
+// ---------- Events ----------
+async function loadEvents() {
+  const list = await orgApi('listEvents');
+  $('#eventList').innerHTML = list.length ? list.map(e =>
+    `<div class="card row"><span>${String(e.date).slice(0, 10)} · ${e.status}</span>
+     <button class="secondary" onclick="openEvent('${e.eventId}')">Open</button></div>`).join('')
+    : '<p class="muted">No tastings yet.</p>';
+  show('events'); msg('');
+}
+$('#create').onclick = async () => {
+  try { const d = await orgApi('createEvent', { date: $('#newDate').value }); openEvent(d.eventId); }
+  catch (e) { msg(e.message, true); }
+};
+$('#back').onclick = loadEvents;
+
+async function openEvent(eventId) {
+  try {
+    current = await orgApi('getEventAdmin', { eventId });
+    order = current.wines.map(w => w.id);
+    $('#evTitle').textContent = 'Tasting ' + String(current.date).slice(0, 10);
+    $('#evStatus').textContent = current.status;
+    $('#evPin').textContent = current.pin;
+    const base = location.href.replace(/organizer\.html.*$/, 'score.html');
+    $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
+    renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
+    show('event'); msg('');
+  } catch (e) { msg(e.message, true); }
+}
+
+document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => {
+  try { const d = await orgApi('setStatus', { eventId: current.eventId, status: b.dataset.status });
+        $('#evStatus').textContent = current.status = d.status; msg('Status: ' + d.status); }
+  catch (e) { msg(e.message, true); }
+});
+$('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
+$('#newLink').onclick = async () => {
+  if (!confirm('The old link and PIN will stop working. Continue?')) return;
+  const d = await orgApi('newJoinLink', { eventId: current.eventId }); await openEvent(current.eventId);
+  msg('New link and PIN ' + d.pin);
+};
+
+// ---------- Wines ----------
+function renderWineChoices() {
+  $('#wineChoices').innerHTML = allWines.map(w => {
+    const i = order.indexOf(w.id);
+    return `<label><input type="checkbox" data-id="${w.id}" ${i >= 0 ? 'checked' : ''}>
+      <b>${i >= 0 ? String.fromCharCode(65 + i) : '&nbsp;&nbsp;'}</b> ${w.name} <span class="muted">${w.producer || ''} ${w.vintage || ''}</span></label>`;
+  }).join('');
+  document.querySelectorAll('#wineChoices input').forEach(cb => cb.onchange = () => {
+    order = cb.checked ? order.concat(cb.dataset.id) : order.filter(id => id !== cb.dataset.id);
+    renderWineChoices();
+  });
+}
+$('#saveWines').onclick = async () => {
+  try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved'); }
+  catch (e) { msg(e.message, true); }
+};
+
+// ---------- Offline kit ----------
+$('#kit').onclick = async () => {
+  try {
+    msg('Building your kit — this can take up to a minute…');
+    const k = await orgApi('getKit', { eventId: current.eventId });
+    downloadBase64(k.presentation.filename, k.presentation.base64);
+    downloadBase64(k.scoreSheet.filename, k.scoreSheet.base64);
+    msg('Kit downloaded');
+  } catch (e) { msg(e.message, true); }
+};
+
+// ---------- Score grid ----------
+function renderGrid(extraRows = 0) {
+  const w = current.wines;
+  const head = `<tr><th>Taster</th>${w.map(x => `<th>${x.position}</th>`).join('')}</tr>`;
+  const row = t => `<tr data-taster="${t ? t.tasterId : ''}">
+      <td><input value="${t ? t.displayName : ''}" class="tname"></td>
+      ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}"></td>`).join('')}</tr>`;
+  $('#grid').innerHTML = head + current.tasters.map(row).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(row).join('');
+}
+$('#addRow').onclick = () => { const r = document.createElement('tbody');
+  r.innerHTML = `<tr data-taster=""><td><input class="tname"></td>${current.wines.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}"></td>`).join('')}</tr>`;
+  $('#grid').appendChild(r.firstElementChild); };
+$('#saveGrid').onclick = async () => {
+  const rows = [...document.querySelectorAll('#grid tr[data-taster]')].map(tr => {
+    const scores = {};
+    tr.querySelectorAll('[data-wine]').forEach(i => { if (i.value !== '') scores[i.dataset.wine] = Number(i.value); });
+    return { tasterId: tr.dataset.taster || undefined, displayName: tr.querySelector('.tname').value.trim(), scores };
+  }).filter(r => Object.keys(r.scores).length);
+  try { const d = await orgApi('enterScores', { eventId: current.eventId, rows }); msg(`Saved ${d.saved} score(s)`);
+        await openEvent(current.eventId); }
+  catch (e) { msg(e.message, true); }
+};
+
+// ---------- Results ----------
+$('#refresh').onclick = async () => {
+  try {
+    const d = await orgApi('getPresenter', { eventId: current.eventId });
+    const nat = Object.fromEntries(d.national.map(n => [n.id, n]));
+    $('#stats').innerHTML = `<table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th></tr>
+      ${d.chapter.wines.map(w => `<tr><td>${w.position}</td><td style="text-align:left">${w.name || ''}</td><td>${w.n}</td>
+      <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
+      <td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('')}</table>`;
+  } catch (e) { msg(e.message, true); }
+};
+
+start();
+</script>
+</body>
+</html>

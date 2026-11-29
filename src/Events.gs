@@ -1,0 +1,112 @@
+/**
+ * Events.gs — organizer event setup and taster join.
+ */
+
+function listWines() {
+  return readTable_('Wines').map(w => ({
+    id: w.nationalWineId, name: w.name, producer: w.producer,
+    region: w.region, vintage: w.vintage, price: w.price,
+  }));
+}
+
+function listEvents(ctx) {
+  return findRows_('Events', e => e.chapterId === ctx.organizer.chapterId)
+    .map(e => ({ eventId: e.eventId, date: e.date, status: e.status }));
+}
+
+function createEvent(p, ctx) {
+  const date = p.date || Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
+  const ev = {
+    eventId: 'EVT' + Date.now().toString(36).toUpperCase(),
+    chapterId: ctx.organizer.chapterId,
+    date,
+    status: CONFIG.STATUS.SETUP,
+    joinToken: randomToken_(24),
+    pin: randomDigits_(4),
+    createdBy: ctx.organizer.email,
+    createdAt: new Date(),
+  };
+  withLock_(() => appendRows_('Events', [ev]));
+  return { eventId: ev.eventId, pin: ev.pin, joinToken: ev.joinToken };
+}
+
+/** p.wines = ['W001', 'W007', ...] in tasting order (A, B, C ...). */
+function setWines(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  if (ev.status !== CONFIG.STATUS.SETUP && ev.status !== CONFIG.STATUS.OPEN)
+    throw new AppError('Wines can only be changed before the event closes');
+
+  const valid = new Set(readTable_('Wines').map(w => w.nationalWineId));
+  const wines = (p.wines || []).filter(id => valid.has(id));
+  if (!wines.length) throw new AppError('Pick at least one wine');
+
+  withLock_(() => {
+    deleteRows_('EventWines', r => r.eventId === ev.eventId);
+    appendRows_('EventWines', wines.map((id, i) => ({
+      eventId: ev.eventId, position: String.fromCharCode(65 + i), nationalWineId: id,
+    })));
+  });
+  return { count: wines.length };
+}
+
+function setStatus(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const allowed = Object.values(CONFIG.STATUS);
+  if (!allowed.includes(p.status)) throw new AppError('Bad status');
+  withLock_(() => updateCell_('Events', ev, 'status', p.status));
+  CacheService.getScriptCache().remove('chap:' + ev.eventId);
+  return { status: p.status };
+}
+
+/** Issue a new join token + PIN (kills a link that got passed around). */
+function newJoinLink(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const joinToken = randomToken_(24), pin = randomDigits_(4);
+  withLock_(() => {
+    updateCell_('Events', ev, 'joinToken', joinToken);
+    updateCell_('Events', ev, 'pin', pin);
+  });
+  return { joinToken, pin };
+}
+
+function eventWines_(eventId) {
+  const wines = readTable_('Wines');
+  return findRows_('EventWines', r => r.eventId === eventId)
+    .sort((a, b) => a.position.localeCompare(b.position))
+    .map(r => {
+      const w = wines.find(x => x.nationalWineId === r.nationalWineId) || {};
+      return { position: r.position, id: r.nationalWineId, name: w.name, producer: w.producer,
+               vintage: w.vintage, slideObjectId: w.slideObjectId };
+    });
+}
+
+function getEventAdmin(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  return { eventId: ev.eventId, date: ev.date, status: ev.status,
+           pin: ev.pin, joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
+           tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
+                      .map(t => ({ tasterId: t.tasterId, displayName: t.displayName })) };
+}
+
+/** Taster joins: returns their tasterId and the wine list (no answers revealed). */
+function joinEvent(p, ctx) {
+  const ev = ctx.taster.event;
+  if (ev.status === CONFIG.STATUS.SETUP) throw new AppError('This tasting has not opened yet');
+
+  let tasterId = p.tasterId;
+  const existing = tasterId && findOne_('Tasters', t => t.eventId === ev.eventId && t.tasterId === tasterId);
+  if (!existing) {
+    const name = String(p.displayName || (ctx.taster.member && ctx.taster.member.name) || '').trim().slice(0, 30);
+    if (!name) throw new AppError('Enter your first name or seat number');
+    tasterId = 'T' + randomToken_(10);
+    withLock_(() => appendRows_('Tasters', [{
+      eventId: ev.eventId, tasterId, displayName: name,
+      memberId: ctx.taster.member ? ctx.taster.member.memberId : '',
+    }]));
+  }
+  return {
+    tasterId, status: ev.status, chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
+    wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
+    scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
+  };
+}

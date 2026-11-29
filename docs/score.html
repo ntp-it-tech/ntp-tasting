@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Score the wines</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="title">National Tasting</header>
+<main>
+  <!-- Join -->
+  <section id="join" data-view>
+    <h2>Join the tasting</h2>
+    <label for="name">Your first name or seat number</label>
+    <input id="name" autocomplete="given-name" maxlength="30">
+    <div id="pinBox">
+      <label for="pin">Event PIN (announced by your organizer)</label>
+      <input id="pin" inputmode="numeric" maxlength="6">
+    </div>
+    <button id="joinBtn">Join</button>
+  </section>
+
+  <!-- Score -->
+  <section id="score" data-view hidden>
+    <h2>Your scores</h2>
+    <p class="muted" id="scale"></p>
+    <div id="wineList"></div>
+    <button id="saveBtn">Save my scores</button>
+    <p class="muted">Scores are kept on this phone and re-sent automatically if the connection drops.</p>
+  </section>
+
+  <!-- Results -->
+  <section id="results" data-view hidden>
+    <h2>Results</h2>
+    <div id="resultsBody"></div>
+  </section>
+
+  <div id="msg"></div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const access = { e: q.get('e'), t: q.get('t'), m: q.get('m') || undefined };
+const store = {
+  key: 'ntpTaster:' + access.e,
+  get() { try { return JSON.parse(localStorage.getItem(this.key) || '{}'); } catch { return {}; } },
+  set(v) { try { localStorage.setItem(this.key, JSON.stringify(v)); } catch {} },
+};
+let state = store.get();   // { tasterId, pin, pending: {wineId: score}, wines, min, max }
+
+if (access.m) $('#pinBox').hidden = true;
+if (!access.e || !access.t) { show('join'); msg('This link is incomplete — ask your organizer for the tasting link.', true); }
+else if (state.tasterId) join();      // returning on the same phone
+else show('join');
+
+$('#joinBtn').onclick = () => { state.pin = $('#pin').value.trim(); join($('#name').value.trim()); };
+$('#saveBtn').onclick = () => { collect(); send(); };
+
+async function join(displayName) {
+  try {
+    msg('Joining…');
+    const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName }));
+    Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax });
+    state.pending = state.pending || {};
+    store.set(state);
+    if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
+    if (d.status === 'revealed') return loadResults();
+    renderScores(); show('score'); msg('');
+    if (Object.keys(state.pending).length) send();
+  } catch (err) { show('join'); msg(err.message, true); }
+}
+
+function renderScores() {
+  $('#scale').textContent = `Score each wine from ${state.min} to ${state.max}.`;
+  $('#wineList').innerHTML = state.wines.map(w => `
+    <div class="wine-score">
+      <div class="pos">${w.position}</div>
+      <input type="number" inputmode="decimal" step="0.5" min="${state.min}" max="${state.max}"
+             data-wine="${w.id}" value="${state.pending[w.id] ?? ''}">
+    </div>`).join('');
+  document.querySelectorAll('[data-wine]').forEach(i => i.onchange = () => { collect(); });
+}
+
+function collect() {
+  document.querySelectorAll('[data-wine]').forEach(i => {
+    if (i.value !== '') state.pending[i.dataset.wine] = Number(i.value);
+  });
+  store.set(state);
+}
+
+async function send() {
+  if (!Object.keys(state.pending).length) return msg('Enter at least one score', true);
+  try {
+    msg('Saving…');
+    const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending }));
+    msg(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
+  } catch (err) {
+    msg(err.message + ' — will retry in 20 seconds.', true);
+    setTimeout(send, 20000);
+  }
+}
+
+// Check every 30 s whether the organizer has revealed results.
+setInterval(async () => {
+  if (!state.tasterId) return;
+  try {
+    const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }));
+    if (d.status === 'revealed') renderResults(d);
+  } catch {}
+}, 30000);
+
+async function loadResults() {
+  const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }));
+  renderResults(d);
+}
+
+function renderResults(d) {
+  const nat = Object.fromEntries((d.national || []).map(n => [n.id, n]));
+  const rows = d.chapter.wines.map(w => `
+    <tr><td>${w.position}</td><td style="text-align:left">${w.name || ''}<br><span class="muted">${w.producer || ''} ${w.vintage || ''}</span></td>
+    <td>${d.mine[w.id] ?? '–'}</td><td>${w.mean ?? '–'}</td><td>${w.rank ?? '–'}</td><td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('');
+  $('#resultsBody').innerHTML = `
+    <table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>
+    <p class="muted">${d.chapter.tasterCount} tasters in your chapter.</p>`;
+  show('results'); msg('');
+}
+</script>
+</body>
+</html>

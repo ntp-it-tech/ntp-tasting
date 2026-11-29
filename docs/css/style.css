@@ -1,0 +1,25 @@
+:root { --wine: #6d1a36; --bg: #faf7f5; --ink: #222; --muted: #666; --line: #ddd; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+header { background: var(--wine); color: #fff; padding: 14px 18px; font-weight: 600; }
+main { max-width: 760px; margin: 0 auto; padding: 18px; }
+h2 { margin: 8px 0 14px; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input, select { width: 100%; padding: 12px; font-size: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+button { padding: 12px 18px; font-size: 17px; border: 0; border-radius: 8px; background: var(--wine); color: #fff; cursor: pointer; margin: 10px 8px 0 0; }
+button.secondary { background: #fff; color: var(--wine); border: 1px solid var(--wine); }
+button:disabled { opacity: .5; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 10px 0; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row > * { flex: 1; }
+.wine-score { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wine-score .pos { font-size: 28px; font-weight: 700; width: 44px; color: var(--wine); }
+.wine-score input { max-width: 120px; text-align: center; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; }
+td input { padding: 6px; font-size: 16px; text-align: center; }
+.muted { color: var(--muted); font-size: 15px; }
+#msg { margin-top: 10px; color: #2a7a2a; }
+#msg.error { color: #b00020; }
+.checklist label { font-weight: normal; display: flex; gap: 10px; align-items: center; }
+.checklist input { width: auto; }

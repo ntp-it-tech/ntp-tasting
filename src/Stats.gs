@@ -1,0 +1,83 @@
+/**
+ * Stats.gs — chapter and national statistics.
+ * Chapter stats: computed on request, cached briefly.
+ * National stats: recomputed by a time trigger (installTriggers in Setup.gs).
+ */
+
+function summarize_(nums) {
+  const n = nums.length;
+  if (!n) return { n: 0, mean: null, median: null, stdev: null };
+  const sorted = nums.slice().sort((a, b) => a - b);
+  const mean = nums.reduce((a, b) => a + b, 0) / n;
+  const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  const stdev = n > 1 ? Math.sqrt(nums.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+  const r = x => Math.round(x * 100) / 100;
+  return { n, mean: r(mean), median: r(median), stdev: r(stdev) };
+}
+
+function chapterStats_(eventId) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('chap:' + eventId);
+  if (hit) return JSON.parse(hit);
+
+  const scores = findRows_('Scores', s => s.eventId === eventId);
+  const wines = eventWines_(eventId).map(w => {
+    const st = summarize_(scores.filter(s => s.nationalWineId === w.id).map(s => Number(s.score)));
+    return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st);
+  });
+  // Rank by mean, highest first
+  wines.slice().filter(w => w.mean !== null).sort((a, b) => b.mean - a.mean)
+    .forEach((w, i) => w.rank = i + 1);
+
+  const result = { wines, tasterCount: new Set(scores.map(s => s.tasterId)).size };
+  cache.put('chap:' + eventId, JSON.stringify(result), CONFIG.CHAPTER_STATS_CACHE_SECONDS);
+  return result;
+}
+
+function nationalStats_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('national');
+  if (hit) return JSON.parse(hit);
+  const rows = readTable_('NationalStats').map(r => ({
+    id: r.nationalWineId, n: r.n, mean: r.mean, median: r.median, stdev: r.stdev,
+  }));
+  cache.put('national', JSON.stringify(rows), CONFIG.NATIONAL_STATS_CACHE_SECONDS);
+  return rows;
+}
+
+/** Time-trigger target: rebuild the NationalStats sheet from all Scores. */
+function recomputeNationalStats() {
+  const byWine = {};
+  readTable_('Scores').forEach(s => (byWine[s.nationalWineId] = byWine[s.nationalWineId] || []).push(Number(s.score)));
+  const now = new Date();
+  const rows = Object.keys(byWine).sort().map(id => {
+    const st = summarize_(byWine[id]);
+    return [id, st.n, st.mean, st.median, st.stdev, now];
+  });
+  const sh = sheet_('NationalStats');
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SHEETS.NationalStats.length).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  CacheService.getScriptCache().remove('national');
+}
+
+/** Taster view: own scores always; chapter + national only after reveal. */
+function getResults(p, ctx) {
+  const ev = ctx.taster.event;
+  const mine = findRows_('Scores', s => s.eventId === ev.eventId && s.tasterId === p.tasterId)
+    .reduce((o, s) => (o[s.nationalWineId] = s.score, o), {});
+  if (ev.status !== CONFIG.STATUS.REVEALED) return { status: ev.status, mine };
+
+  const chapter = chapterStats_(ev.eventId);
+  const ids = new Set(chapter.wines.map(w => w.id));
+  return { status: ev.status, mine, chapter,
+           national: nationalStats_().filter(w => ids.has(w.id)) };
+}
+
+/** Organizer view: always available (organizer controls the reveal). */
+function getPresenter(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const chapter = chapterStats_(ev.eventId);
+  const ids = new Set(chapter.wines.map(w => w.id));
+  return { status: ev.status, chapter, national: nationalStats_().filter(w => ids.has(w.id)),
+           slides: slideImagesFor_(ev.eventId) };
+}

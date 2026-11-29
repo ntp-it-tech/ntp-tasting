@@ -1,0 +1,10 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "clasp: push DEV",  "type": "shell", "command": "clasp push", "options": { "cwd": "${workspaceFolder}/dev" },  "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "clasp: push PROD", "type": "shell", "command": "clasp push", "options": { "cwd": "${workspaceFolder}/prod" }, "problemMatcher": [] },
+    { "label": "clasp: deploy PROD (new version)", "type": "shell", "command": "clasp push && clasp deploy --description \"prod $(date +%Y-%m-%d)\"", "options": { "cwd": "${workspaceFolder}/prod" }, "problemMatcher": [] },
+    { "label": "clasp: open DEV in browser", "type": "shell", "command": "clasp open", "options": { "cwd": "${workspaceFolder}/dev" }, "problemMatcher": [] },
+    { "label": "clasp: logs DEV", "type": "shell", "command": "clasp logs", "options": { "cwd": "${workspaceFolder}/dev" }, "problemMatcher": [] }
+  ]
+}

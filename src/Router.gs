@@ -1,0 +1,65 @@
+/**
+ * Router.gs — single entry point for the GitHub Pages front end.
+ *
+ * The front end POSTs JSON as Content-Type: text/plain (avoids CORS preflight):
+ *   { action: 'submitScores', ...params }
+ * Organizer actions also send { session: '<token>' }.
+ */
+
+// action name → { fn, auth }   auth: 'public' | 'taster' | 'organizer'
+const ACTIONS = {
+  ping:          { fn: () => ({ ok: true, time: new Date().toISOString() }), auth: 'public' },
+
+  // Organizer sign-in
+  requestCode:   { fn: p => requestCode(p),   auth: 'public' },
+  verifyCode:    { fn: p => verifyCode(p),    auth: 'public' },
+  signOut:       { fn: (p, ctx) => signOut(ctx), auth: 'organizer' },
+
+  // Organizer actions
+  listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },
+  listEvents:    { fn: (p, ctx) => listEvents(ctx),      auth: 'organizer' },
+  createEvent:   { fn: (p, ctx) => createEvent(p, ctx),  auth: 'organizer' },
+  setWines:      { fn: (p, ctx) => setWines(p, ctx),     auth: 'organizer' },
+  setStatus:     { fn: (p, ctx) => setStatus(p, ctx),    auth: 'organizer' },
+  newJoinLink:   { fn: (p, ctx) => newJoinLink(p, ctx),  auth: 'organizer' },
+  enterScores:   { fn: (p, ctx) => enterScores(p, ctx),  auth: 'organizer' },
+  getKit:        { fn: (p, ctx) => getKit(p, ctx),       auth: 'organizer' },
+  getEventAdmin: { fn: (p, ctx) => getEventAdmin(p, ctx), auth: 'organizer' },
+  getPresenter:  { fn: (p, ctx) => getPresenter(p, ctx), auth: 'organizer' },
+
+  // Taster actions (event link + PIN / member token)
+  joinEvent:     { fn: (p, ctx) => joinEvent(p, ctx),    auth: 'taster' },
+  submitScores:  { fn: (p, ctx) => submitScores(p, ctx), auth: 'taster' },
+  getResults:    { fn: (p, ctx) => getResults(p, ctx),   auth: 'taster' },
+};
+
+function doGet(e) {
+  // Health check only — everything real goes through doPost.
+  return json_({ ok: true, app: 'NTP Tasting API' });
+}
+
+function doPost(e) {
+  try {
+    const p = JSON.parse((e.postData && e.postData.contents) || '{}');
+    const route = ACTIONS[p.action];
+    if (!route) throw new AppError('Unknown action');
+
+    const ctx = {};
+    if (route.auth === 'organizer') ctx.organizer = requireOrganizer_(p.session);
+    if (route.auth === 'taster')    ctx.taster    = requireTasterAccess_(p);
+
+    return json_({ ok: true, data: route.fn(p, ctx) });
+  } catch (err) {
+    const msg = err instanceof AppError ? err.message : 'Server error';
+    if (!(err instanceof AppError)) console.error(err && err.stack || err);
+    return json_({ ok: false, error: msg });
+  }
+}
+
+/** Errors safe to show the user. Anything else is logged and hidden. */
+class AppError extends Error {}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

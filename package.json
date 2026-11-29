@@ -1,0 +1,16 @@
+{
+  "name": "ntp-tasting",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chapter NTP tasting: organizer setup, phone scoring, offline kit, chapter + national stats",
+  "scripts": {
+    "push:dev": "cd dev && clasp push",
+    "push:prod": "cd prod && clasp push",
+    "deploy:prod": "cd prod && clasp push && clasp deploy --description \"prod $(date +%Y-%m-%d)\"",
+    "logs:dev": "cd dev && clasp logs",
+    "open:dev": "cd dev && clasp open"
+  },
+  "devDependencies": {
+    "@types/google-apps-script": "^1.0.83"
+  }
+}

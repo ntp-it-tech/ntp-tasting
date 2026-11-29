@@ -1,0 +1,63 @@
+/**
+ * Scores.gs — taster submissions and organizer grid entry.
+ * A re-submitted score for the same taster + wine replaces the old one.
+ */
+
+function validScore_(v) {
+  const n = Number(v);
+  return v !== '' && v !== null && !isNaN(n) && n >= CONFIG.SCORE_MIN && n <= CONFIG.SCORE_MAX;
+}
+
+/** p.tasterId, p.scores = { W001: 17, W007: 15.5, ... } */
+function submitScores(p, ctx) {
+  const ev = ctx.taster.event;
+  if (ev.status !== CONFIG.STATUS.OPEN) throw new AppError('Scoring is closed');
+  const taster = findOne_('Tasters', t => t.eventId === ev.eventId && t.tasterId === p.tasterId);
+  if (!taster) throw new AppError('Please re-join the tasting');
+  return saveScores_(ev.eventId, [{ tasterId: p.tasterId, scores: p.scores || {} }], 'phone');
+}
+
+/**
+ * Organizer grid entry (paper score sheets, or live entry).
+ * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', scores: { W001: 16, ... } }, ... ]
+ */
+function enterScores(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const tasters = findRows_('Tasters', t => t.eventId === ev.eventId);
+  const newTasters = [];
+  const rows = (p.rows || []).map(r => {
+    let id = r.tasterId;
+    if (!id || !tasters.some(t => t.tasterId === id)) {
+      const name = String(r.displayName || '').trim().slice(0, 30);
+      if (!name) return null;
+      const match = tasters.find(t => t.displayName === name);
+      id = match ? match.tasterId : 'T' + randomToken_(10);
+      if (!match) newTasters.push({ eventId: ev.eventId, tasterId: id, displayName: name, memberId: '' });
+    }
+    return { tasterId: id, scores: r.scores || {} };
+  }).filter(Boolean);
+
+  withLock_(() => appendRows_('Tasters', newTasters));
+  return saveScores_(ev.eventId, rows, 'organizer:' + ctx.organizer.email);
+}
+
+function saveScores_(eventId, rows, source) {
+  const allowedWines = new Set(findRows_('EventWines', r => r.eventId === eventId).map(r => r.nationalWineId));
+  const now = new Date();
+  const toWrite = [];
+  rows.forEach(r => Object.keys(r.scores).forEach(wineId => {
+    if (allowedWines.has(wineId) && validScore_(r.scores[wineId])) {
+      toWrite.push({ eventId, nationalWineId: wineId, tasterId: r.tasterId,
+                     score: Number(r.scores[wineId]), timestamp: now, source });
+    }
+  }));
+  if (!toWrite.length) throw new AppError('No valid scores to save');
+
+  const keys = new Set(toWrite.map(s => s.tasterId + '|' + s.nationalWineId));
+  withLock_(() => {
+    deleteRows_('Scores', s => s.eventId === eventId && keys.has(s.tasterId + '|' + s.nationalWineId));
+    appendRows_('Scores', toWrite);
+  });
+  CacheService.getScriptCache().remove('chap:' + eventId);
+  return { saved: toWrite.length };
+}
