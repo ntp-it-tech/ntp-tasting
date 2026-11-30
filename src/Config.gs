@@ -30,6 +30,11 @@ const CONFIG = {
   MAX_CODE_REQUESTS_PER_HOUR: 5,
   SUPPORT_URL: 'https://ntp-it.on.spiceworks.com',  // NTP-IT help desk, shown to people who need help
   EMAIL_SUBJECT_PREFIX: '[NTP-IT] ',
+
+  // Test chapters: chapterIds starting with TEST_PREFIX are private sandboxes, hidden from the request form.
+  // NEW_TEST_CHAPTER is the request/approve value meaning "create a private test chapter for this person".
+  TEST_PREFIX: 'TEST',
+  NEW_TEST_CHAPTER: '__NEW_TEST__',
   MAX_ACCESS_REQUESTS_PER_HOUR: 30, // organizer access requests, all emails together
 
   // Caching

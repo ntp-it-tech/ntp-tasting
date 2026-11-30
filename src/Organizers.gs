@@ -15,10 +15,10 @@
 
 // ---------- Public ----------
 
-/** Active chapters for the request form's dropdown. */
+/** Active real chapters for the request form's dropdown (test chapters are private, so hidden). */
 function listChapters() {
   return readTable_('Chapters')
-    .filter(c => isTrue_(c.active))
+    .filter(c => isTrue_(c.active) && !isTestChapter_(c.chapterId))
     .map(c => ({ chapterId: String(c.chapterId), name: String(c.name) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -30,7 +30,9 @@ function requestAccess(p) {
   const chapterId = String(p.chapterId || '').trim();
   if (!name) throw new AppError('Enter your name');
   if (!chapterId && !note) throw new AppError('Pick your chapter, or type its name in the box if it isn\'t listed');
-  const chapter = chapterId ? listChapters().find(c => c.chapterId === chapterId) : null;
+  const wantsTest = chapterId === CONFIG.NEW_TEST_CHAPTER;
+  const chapter = wantsTest ? { chapterId, name: 'new private test chapter' }
+                : chapterId ? listChapters().find(c => c.chapterId === chapterId) : null;
   if (chapterId && !chapter) throw new AppError('Unknown chapter');
 
   rateLimit_('ra:' + email, 3);
@@ -87,29 +89,33 @@ function adminSaveOrganizer(p, ctx) {
   requireAdmin_(ctx);
   const email = cleanEmail_(p.email);
   const name = cleanText_(p.name, 60);
-  const chapterId = String(p.chapterId || '').trim();
+  let chapterId = String(p.chapterId || '').trim();
   const active = p.active === true;
   if (!name) throw new AppError('Enter a name');
-  const chapter = findOne_('Chapters', c => String(c.chapterId) === chapterId);
-  if (!chapter) throw new AppError('Pick a chapter');
+  const wantsTest = chapterId === CONFIG.NEW_TEST_CHAPTER;
+  let chapter = wantsTest ? null : findOne_('Chapters', c => String(c.chapterId) === chapterId);
+  if (!wantsTest && !chapter) throw new AppError('Pick a chapter');
   if (email === lower_(ctx.organizer.email) && !active) throw new AppError('You can\'t deactivate yourself');
 
+  let moved = false;
   const welcome = withLock_(() => {
     const o = findOne_('Organizers', r => lower_(r.email) === email);
     if (p.isNew && o) throw new AppError('That email is already listed');
+    if (!o && !p.isNew) throw new AppError('Organizer not found');
+    if (wantsTest) { chapter = createTestChapter_(name); chapterId = chapter.chapterId; }
     if (!o) {
-      if (!p.isNew) throw new AppError('Organizer not found');
       appendRows_('Organizers', [{ email, chapterId, name, active, requestedAt: '', approvedAt: active ? new Date() : '', note: '' }]);
       return active;
     }
     const first = active && !o.approvedAt;
+    moved = String(o.chapterId) !== chapterId;
     updateRow_('Organizers', o, Object.assign({ name, chapterId, active }, first ? { approvedAt: new Date() } : {}));
     return first;
   });
 
-  if (!active) endSessions_(email);
+  if (!active || moved) endSessions_(email);   // deactivated, or moved chapter: sign them out so it takes effect now
   if (welcome) sendWelcome_(email, name, chapter.name);
-  return { saved: true, welcomed: welcome };
+  return { saved: true, welcomed: welcome, chapterName: chapter.name };
 }
 
 /** Remove an organizer row entirely. With { reject: true } (a pending request) the person is emailed that they weren't approved. */
@@ -135,6 +141,11 @@ function processApprovals() {
   const chapters = Object.fromEntries(readTable_('Chapters').map(c => [String(c.chapterId), String(c.name)]));
   const toWelcome = withLock_(() => {
     const rows = readTable_('Organizers').filter(o => o.active === true && o.requestedAt && !o.approvedAt);
+    rows.filter(o => o.chapterId === CONFIG.NEW_TEST_CHAPTER).forEach(o => {
+      const c = createTestChapter_(o.name);
+      updateCell_('Organizers', o, 'chapterId', c.chapterId);
+      o.chapterId = c.chapterId; chapters[c.chapterId] = c.name;
+    });
     const ready = rows.filter(o => chapters[String(o.chapterId)]);
     rows.filter(o => !chapters[String(o.chapterId)])
       .forEach(o => console.warn(`Organizer ${o.email} is active but chapterId "${o.chapterId}" is not in Chapters — not welcomed yet.`));
@@ -145,6 +156,18 @@ function processApprovals() {
 }
 
 // ---------- Helpers ----------
+
+function isTestChapter_(chapterId) {
+  return String(chapterId).toUpperCase().startsWith(CONFIG.TEST_PREFIX);
+}
+
+/** A private sandbox chapter for one organizer. Call inside withLock_. */
+function createTestChapter_(organizerName) {
+  const c = { chapterId: CONFIG.TEST_PREFIX + '-' + randomToken_(6).toUpperCase(),
+              name: 'Test – ' + organizerName, accessLevel: CONFIG.ACCESS.LINK_PIN, active: true };
+  appendRows_('Chapters', [c]);
+  return c;
+}
 
 function orgStatus_(o) {
   return o.active === true ? 'active' : o.approvedAt ? 'inactive' : 'pending';

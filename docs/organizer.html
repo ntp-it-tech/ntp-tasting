@@ -17,8 +17,10 @@
     <button id="sendCode">Email me a code</button>
     <div id="codeBox" hidden>
       <label for="code">6-digit code</label>
-      <input id="code" inputmode="numeric" maxlength="6">
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
       <button id="verify">Sign in</button>
+      <p class="muted" style="margin-top:18px">Didn't get the code? Check your spam folder, wait a minute, then
+        <button class="secondary" id="resendCode" style="margin-top:6px">Email me a code again</button></p>
     </div>
     <p class="muted" style="margin-top:24px">Not registered yet? <a class="link" href="#request" id="toRequest">Request organizer access</a></p>
   </section>
@@ -120,16 +122,26 @@
 let current = null, allWines = [], order = [];
 
 // ---------- Sign in ----------
-$('#sendCode').onclick = async () => {
-  try { await api('requestCode', { email: $('#email').value }); $('#codeBox').hidden = false;
-        msg('If that email is approved, a code is on its way. No code after a few minutes? Check spam, or request access below.'); }
-  catch (e) { msg(e.message, true); }
-};
+async function sendCode(again) {
+  try {
+    await api('requestCode', { email: $('#email').value });
+    $('#sendCode').hidden = true; $('#codeBox').hidden = false;
+    $('#code').value = ''; $('#code').focus();
+    msg(again ? 'A new code is on its way. Use the newest email — older codes stop working.'
+              : 'If that email is approved, a code is on its way. Not approved yet? Request access below.');
+  } catch (e) { msg(e.message, true); }
+}
+$('#sendCode').onclick = () => sendCode(false);
+$('#resendCode').onclick = () => sendCode(true);
+// Changing the email starts over.
+$('#email').oninput = () => { $('#sendCode').hidden = false; $('#codeBox').hidden = true; msg(''); };
+$('#code').onkeydown = e => { if (e.key === 'Enter') $('#verify').click(); };
 $('#verify').onclick = async () => {
   try { Session.set(await api('verifyCode', { email: $('#email').value, code: $('#code').value })); start(); }
   catch (e) { msg(e.message, true); }
 };
-$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); $('#who').textContent = 'Organizer'; show('signin'); };
+$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); $('#who').textContent = 'Organizer';
+  $('#sendCode').hidden = false; $('#codeBox').hidden = true; $('#code').value = ''; show('signin'); };
 
 async function start() {
   const s = Session.get();
@@ -155,7 +167,8 @@ async function openRequest() {
     const chapters = await api('listChapters', {}, { quiet: true });
     $('#rqChapter').innerHTML = '<option value="">— Pick your chapter —</option>' +
       chapters.map(c => `<option value="${esc(c.chapterId)}">${esc(c.name)}</option>`).join('') +
-      '<option value="">My chapter isn\'t listed</option>';
+      '<option value="">My chapter isn\'t listed</option>' +
+      `<option value="${NEW_TEST}">Just trying it out (my own private test chapter)</option>`;
   } catch (e) { msg(e.message, true); }
 }
 $('#rqSend').onclick = async () => {
@@ -171,6 +184,7 @@ $('#rqSend').onclick = async () => {
 
 // ---------- Admin: manage organizers ----------
 let adminData = { organizers: [], chapters: [] };
+const NEW_TEST = '__NEW_TEST__';   // = CONFIG.NEW_TEST_CHAPTER on the server
 $('#manageOrgs').onclick = () => openAdmin();
 $('#adminBack').onclick = () => { history.replaceState(null, '', location.pathname); loadEvents(); refreshPendingBadge(); };
 $('#orgFilter').oninput = renderOrgList;
@@ -193,7 +207,8 @@ async function openAdmin() {
 
 function chapterOptions(selected) {
   return '<option value="">— Pick chapter —</option>' + adminData.chapters.map(c =>
-    `<option value="${esc(c.chapterId)}" ${c.chapterId === selected ? 'selected' : ''}>${esc(c.name)}${c.active ? '' : ' (inactive)'}</option>`).join('');
+    `<option value="${esc(c.chapterId)}" ${c.chapterId === selected ? 'selected' : ''}>${esc(c.name)}${c.active ? '' : ' (inactive)'}</option>`).join('') +
+    `<option value="${NEW_TEST}" ${selected === NEW_TEST ? 'selected' : ''}>➕ New private test chapter</option>`;
 }
 
 function renderAdmin() {
@@ -246,6 +261,7 @@ $('#admin').addEventListener('click', async e => {
         if (!confirm(`Reject the request from ${o.name}? They'll be emailed that they weren't approved.`)) return;
         await orgApi('adminDeleteOrganizer', { email: o.email, reject: true }); text = `${o.name} rejected and emailed`; break;
       case 'save':
+        if (!chapterId) return msg('Pick a chapter', true);
         await save(o.status === 'active'); text = 'Chapter saved'; break;
       case 'deactivate':
         if (!confirm(`Deactivate ${o.name}? They'll be signed out and can't sign in until reactivated.`)) return;

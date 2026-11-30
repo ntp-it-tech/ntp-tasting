@@ -39,6 +39,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Admin screen also: add organizer directly, change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register or contact admin at <CONFIG.SUPPORT_URL>").
 - All app emails go through `sendMail_` and carry the `[NTP-IT]` subject prefix (CONFIG.EMAIL_SUBJECT_PREFIX).
 - Row state: active TRUE = can sign in; not active + no `approvedAt` = pending; not active + `approvedAt` = deactivated.
+- Tastings are scoped by chapter: organizers see only their own chapter's tastings (organizers of the same chapter share them).
+- Private test chapters: chapterIds starting `TEST` are hidden from the request form. "Just trying it out" on the form, or "New private test chapter" in any admin dropdown, creates `TEST-XXXXXX` ("Test – <name>") for that one person on approval. Changing someone's chapter signs them out so it takes effect at once.
 - Code: `src/Organizers.gs`.
 
 ## Projects / IDs

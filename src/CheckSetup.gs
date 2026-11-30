@@ -108,7 +108,7 @@ function checkSetup() {
       if (o.active !== true && o.active !== false)
         warn(`Organizer ${o.email}: active is "${o.active}". It must be TRUE or FALSE (not "yes"), or they can't sign in.`);
       const isPending = o.active !== true && !o.approvedAt;
-      if (!chapterIds.has(String(o.chapterId)))
+      if (!chapterIds.has(String(o.chapterId)) && !(isPending && o.chapterId === CONFIG.NEW_TEST_CHAPTER))
         (isPending ? warn : fail)(`Organizer ${o.email}: chapterId "${o.chapterId}" is not in the Chapters tab.` +
           (isPending ? ' Pick their chapter when you approve them (or add the chapter first).' : ''));
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(o.email)))
