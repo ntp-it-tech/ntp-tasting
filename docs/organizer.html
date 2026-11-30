@@ -20,6 +20,42 @@
       <input id="code" inputmode="numeric" maxlength="6">
       <button id="verify">Sign in</button>
     </div>
+    <p class="muted" style="margin-top:24px">Not registered yet? <a class="link" href="#request" id="toRequest">Request organizer access</a></p>
+  </section>
+
+  <!-- Request access -->
+  <section id="request" data-view hidden>
+    <h2>Request organizer access</h2>
+    <p class="muted">The NTP admin will review your request. You'll get an email when you're approved, then sign in with your email.</p>
+    <label for="rqName">Your name</label>
+    <input id="rqName" autocomplete="name" maxlength="60">
+    <label for="rqEmail">Email</label>
+    <input id="rqEmail" type="email" autocomplete="email">
+    <label for="rqChapter">Chapter</label>
+    <select id="rqChapter"><option value="">Loading…</option></select>
+    <label for="rqNote">Anything we should know? <span class="muted">(If your chapter isn't listed, give its name here.)</span></label>
+    <textarea id="rqNote" maxlength="300"></textarea>
+    <button id="rqSend">Send request</button>
+    <button class="secondary" id="rqBack">Back to sign-in</button>
+  </section>
+
+  <!-- Admin: manage organizers -->
+  <section id="admin" data-view hidden>
+    <button class="secondary" id="adminBack">← All tastings</button>
+    <h2>Manage organizers</h2>
+    <div id="pendingBox"></div>
+
+    <div class="card">
+      <strong>Add an organizer</strong>
+      <label for="addName">Name</label><input id="addName" maxlength="60">
+      <label for="addEmail">Email</label><input id="addEmail" type="email">
+      <label for="addChapter">Chapter</label><select id="addChapter"></select>
+      <button id="addOrg">Add and email them</button>
+    </div>
+
+    <h3>All organizers</h3>
+    <input id="orgFilter" placeholder="Filter by name, email or chapter">
+    <div id="orgList"></div>
   </section>
 
   <!-- Events list -->
@@ -29,6 +65,7 @@
     <label for="newDate">New tasting date</label>
     <input id="newDate" type="date">
     <button id="create">Create tasting</button>
+    <button class="secondary" id="manageOrgs" hidden>Manage organizers <span id="pendingBadge"></span></button>
     <button class="secondary" id="signout">Sign out</button>
   </section>
 
@@ -85,22 +122,154 @@ let current = null, allWines = [], order = [];
 // ---------- Sign in ----------
 $('#sendCode').onclick = async () => {
   try { await api('requestCode', { email: $('#email').value }); $('#codeBox').hidden = false;
-        msg('If that email is registered, a code is on its way.'); }
+        msg('If that email is approved, a code is on its way. No code after a few minutes? Check spam, or request access below.'); }
   catch (e) { msg(e.message, true); }
 };
 $('#verify').onclick = async () => {
   try { Session.set(await api('verifyCode', { email: $('#email').value, code: $('#code').value })); start(); }
   catch (e) { msg(e.message, true); }
 };
-$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); show('signin'); };
+$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); $('#who').textContent = 'Organizer'; show('signin'); };
 
 async function start() {
   const s = Session.get();
-  if (!s) return show('signin');
-  $('#who').textContent = `${s.chapterName} — ${s.name || s.email}`;
-  try { allWines = await orgApi('listWines'); await loadEvents(); }
+  if (!s) return location.hash === '#request' ? openRequest() : show('signin');
+  try {
+    const [me, wines] = await Promise.all([orgApi('me'), orgApi('listWines')]);
+    Session.set(Object.assign(s, me)); allWines = wines;
+    $('#who').textContent = `${me.chapterName} — ${me.name || me.email}`;
+    $('#manageOrgs').hidden = !me.isAdmin;
+    await loadEvents();
+    if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
+  }
   catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
 }
+
+// ---------- Request access (public) ----------
+$('#toRequest').onclick = e => { e.preventDefault(); openRequest(); };
+$('#rqBack').onclick = () => { history.replaceState(null, '', location.pathname); show('signin'); msg(''); };
+async function openRequest() {
+  show('request'); msg('');
+  if ($('#email').value) $('#rqEmail').value = $('#email').value;
+  try {
+    const chapters = await api('listChapters', {}, { quiet: true });
+    $('#rqChapter').innerHTML = '<option value="">— Pick your chapter —</option>' +
+      chapters.map(c => `<option value="${esc(c.chapterId)}">${esc(c.name)}</option>`).join('') +
+      '<option value="">My chapter isn\'t listed</option>';
+  } catch (e) { msg(e.message, true); }
+}
+$('#rqSend').onclick = async () => {
+  try {
+    await api('requestAccess', { name: $('#rqName').value, email: $('#rqEmail').value,
+                                 chapterId: $('#rqChapter').value, note: $('#rqNote').value });
+    $('#email').value = $('#rqEmail').value;
+    history.replaceState(null, '', location.pathname);
+    show('signin');
+    msg('Thanks — your request has been sent. You\'ll get an email when you\'re approved.');
+  } catch (e) { msg(e.message, true); }
+};
+
+// ---------- Admin: manage organizers ----------
+let adminData = { organizers: [], chapters: [] };
+$('#manageOrgs').onclick = () => openAdmin();
+$('#adminBack').onclick = () => { history.replaceState(null, '', location.pathname); loadEvents(); refreshPendingBadge(); };
+$('#orgFilter').oninput = renderOrgList;
+
+async function refreshPendingBadge() {
+  try {
+    adminData = await orgApi('adminListOrganizers', {}, { quiet: true });
+    const n = adminData.organizers.filter(o => o.status === 'pending').length;
+    $('#pendingBadge').innerHTML = n ? `<span class="badge">${n} waiting</span>` : '';
+  } catch {}
+}
+
+async function openAdmin() {
+  try {
+    adminData = await orgApi('adminListOrganizers');
+    history.replaceState(null, '', '#admin');
+    renderAdmin(); show('admin'); msg('');
+  } catch (e) { msg(e.message, true); }
+}
+
+function chapterOptions(selected) {
+  return '<option value="">— Pick chapter —</option>' + adminData.chapters.map(c =>
+    `<option value="${esc(c.chapterId)}" ${c.chapterId === selected ? 'selected' : ''}>${esc(c.name)}${c.active ? '' : ' (inactive)'}</option>`).join('');
+}
+
+function renderAdmin() {
+  const pending = adminData.organizers.filter(o => o.status === 'pending');
+  $('#pendingBox').innerHTML = pending.length ? `<h3>Waiting for approval (${pending.length})</h3>` + pending.map(o => `
+    <div class="card org-card" data-email="${esc(o.email)}">
+      <strong>${esc(o.name)}</strong> · ${esc(o.email)}<br>
+      <span class="muted">Requested ${o.requestedAt ? new Date(o.requestedAt).toLocaleDateString() : '—'}</span>
+      ${o.note ? `<p style="margin:6px 0">“${esc(o.note)}”</p>` : ''}
+      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>
+      <button data-act="approve">Approve</button>
+      <button class="secondary" data-act="reject">Reject</button>
+    </div>`).join('') : '<p class="muted">No requests waiting.</p>';
+  $('#addChapter').innerHTML = chapterOptions('');
+  renderOrgList();
+}
+
+function renderOrgList() {
+  const f = $('#orgFilter').value.trim().toLowerCase();
+  const list = adminData.organizers.filter(o => o.status !== 'pending')
+    .filter(o => !f || [o.name, o.email, o.chapterName].join(' ').toLowerCase().includes(f))
+    .sort((a, b) => (a.chapterName + a.name).localeCompare(b.chapterName + b.name));
+  $('#orgList').innerHTML = list.length ? list.map(o => `
+    <div class="card org-card" data-email="${esc(o.email)}">
+      <strong>${esc(o.name)}</strong> <span class="pill ${o.status}">${o.status}</span><br>
+      <span class="muted">${esc(o.email)}</span>
+      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>
+      <button class="secondary" data-act="save">Save chapter</button>
+      ${o.status === 'active'
+        ? '<button class="secondary" data-act="deactivate">Deactivate</button>'
+        : '<button class="secondary" data-act="activate">Reactivate</button> <button class="secondary" data-act="remove">Remove</button>'}
+    </div>`).join('') : '<p class="muted">No organizers match.</p>';
+}
+
+// One handler for every button on the admin cards.
+$('#admin').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const card = b.closest('[data-email]');
+  const o = adminData.organizers.find(x => x.email === card.dataset.email);
+  const chapterId = card.querySelector('.orgChapter').value;
+  const save = active => orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId, active });
+  try {
+    let text;
+    switch (b.dataset.act) {
+      case 'approve':
+        if (!chapterId) return msg('Pick a chapter for ' + o.name + ' first', true);
+        await save(true); text = `${o.name} approved and emailed`; break;
+      case 'reject':
+        if (!confirm(`Reject the request from ${o.name}? They'll be emailed that they weren't approved.`)) return;
+        await orgApi('adminDeleteOrganizer', { email: o.email, reject: true }); text = `${o.name} rejected and emailed`; break;
+      case 'save':
+        await save(o.status === 'active'); text = 'Chapter saved'; break;
+      case 'deactivate':
+        if (!confirm(`Deactivate ${o.name}? They'll be signed out and can't sign in until reactivated.`)) return;
+        await save(false); text = `${o.name} deactivated`; break;
+      case 'activate':
+        await save(true); text = `${o.name} reactivated`; break;
+      case 'remove':
+        if (!confirm(`Remove ${o.name} completely?`)) return;
+        await orgApi('adminDeleteOrganizer', { email: o.email }); text = `${o.name} removed`; break;
+    }
+    adminData = await orgApi('adminListOrganizers');
+    renderAdmin(); msg(text);
+  } catch (err) { msg(err.message, true); }
+});
+
+$('#addOrg').onclick = async () => {
+  try {
+    const d = await orgApi('adminSaveOrganizer', { isNew: true, active: true, name: $('#addName').value,
+                                                   email: $('#addEmail').value, chapterId: $('#addChapter').value });
+    $('#addName').value = $('#addEmail').value = '';
+    adminData = await orgApi('adminListOrganizers');
+    renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : 'Organizer added');
+  } catch (e) { msg(e.message, true); }
+};
 
 // ---------- Events ----------
 async function loadEvents() {
@@ -139,8 +308,9 @@ document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => 
 $('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
 $('#newLink').onclick = async () => {
   if (!confirm('The old link and PIN will stop working. Continue?')) return;
-  const d = await orgApi('newJoinLink', { eventId: current.eventId }); await openEvent(current.eventId);
-  msg('New link and PIN ' + d.pin);
+  try { const d = await orgApi('newJoinLink', { eventId: current.eventId }); await openEvent(current.eventId);
+        msg('New link and PIN ' + d.pin); }
+  catch (e) { msg(e.message, true); }
 };
 
 // ---------- Wines ----------

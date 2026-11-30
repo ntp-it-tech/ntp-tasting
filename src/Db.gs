@@ -3,7 +3,10 @@
  */
 
 function ss_() {
-  return SpreadsheetApp.openById(CONFIG.MASTER_SPREADSHEET_ID);
+  const id = String(CONFIG.MASTER_SPREADSHEET_ID || '').trim();
+  if (!id) throw new Error('Script Property MASTER_SPREADSHEET_ID is missing (Project Settings → Script Properties)');
+  if (/[\/\s]/.test(id)) throw new Error('MASTER_SPREADSHEET_ID should be just the ID, not the full URL: ' + id);
+  return SpreadsheetApp.openById(id);
 }
 
 function sheet_(name) {
@@ -17,12 +20,24 @@ function readTable_(name) {
   const values = sheet_(name).getDataRange().getValues();
   const headers = values.shift();
   return values
-    .filter(r => r.some(v => v !== ''))
+    .filter(r => !isBlankRow_(r))
     .map((r, i) => {
       const o = { _row: i + 2 };
       headers.forEach((h, j) => o[h] = r[j]);
       return o;
     });
+}
+
+/** A row is blank if every cell is empty or an unticked checkbox (FALSE). */
+function isBlankRow_(r) {
+  return r.every(v => v === '' || v === false);
+}
+
+/** Last row that holds real data. Not sh.getLastRow(): unticked checkboxes count as content there. */
+function lastDataRow_(sh) {
+  const values = sh.getDataRange().getValues();
+  for (let i = values.length - 1; i > 0; i--) if (!isBlankRow_(values[i])) return i + 1;
+  return 1;
 }
 
 function findRows_(name, predicate) {
@@ -33,13 +48,16 @@ function findOne_(name, predicate) {
   return readTable_(name).find(predicate) || null;
 }
 
-/** Append objects as rows, in header order. */
+/** Append objects as rows, in header order. Columns listed in CHECKBOX_COLUMNS get checkboxes. */
 function appendRows_(name, objects) {
   if (!objects.length) return;
   const sh = sheet_(name);
   const headers = SHEETS[name];
   const rows = objects.map(o => headers.map(h => o[h] === undefined ? '' : o[h]));
-  sh.getRange(sh.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+  const first = lastDataRow_(sh) + 1;
+  sh.getRange(first, 1, rows.length, headers.length).setValues(rows);
+  (CHECKBOX_COLUMNS[name] || []).forEach(h =>
+    sh.getRange(first, headers.indexOf(h) + 1, rows.length, 1).insertCheckboxes());
 }
 
 /** Update one cell of an existing row (row object from readTable_). */
@@ -47,6 +65,14 @@ function updateCell_(name, rowObj, field, value) {
   const col = SHEETS[name].indexOf(field) + 1;
   if (col < 1) throw new Error('Unknown field ' + field);
   sheet_(name).getRange(rowObj._row, col).setValue(value);
+}
+
+/** Update several fields of an existing row in one write (row object from readTable_). */
+function updateRow_(name, rowObj, changes) {
+  const headers = SHEETS[name];
+  const merged = Object.assign({}, rowObj, changes);
+  sheet_(name).getRange(rowObj._row, 1, 1, headers.length)
+    .setValues([headers.map(h => merged[h] === undefined ? '' : merged[h])]);
 }
 
 /** Delete rows matching predicate (bottom-up so row numbers stay valid). */

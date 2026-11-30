@@ -5,7 +5,9 @@
  *   Project Settings → Script Properties
  *     MASTER_SPREADSHEET_ID   the master spreadsheet
  *     MASTER_DECK_ID          the master Google Slides deck (all wines)
- *     ADMIN_EMAIL             you (gets notices, can do anything)
+ *     ADMIN_EMAIL             you (gets notices, can do anything, approves organizers)
+ *     ENVIRONMENT             DEV or PROD
+ *     ORGANIZER_PAGE_URL      full URL of organizer.html, used as the link in emails (optional)
  * This keeps IDs out of the public GitHub repo.
  */
 
@@ -15,6 +17,8 @@ const CONFIG = {
   get MASTER_SPREADSHEET_ID() { return PROPS.getProperty('MASTER_SPREADSHEET_ID'); },
   get MASTER_DECK_ID()        { return PROPS.getProperty('MASTER_DECK_ID'); },
   get ADMIN_EMAIL()           { return PROPS.getProperty('ADMIN_EMAIL'); },
+  get ENVIRONMENT()           { return PROPS.getProperty('ENVIRONMENT'); },
+  get ORGANIZER_PAGE_URL()    { return String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim(); },
 
   // Scoring scale (AWS 20-point scale by default — change if needed)
   SCORE_MIN: 0,
@@ -24,6 +28,9 @@ const CONFIG = {
   CODE_TTL_SECONDS: 10 * 60,        // emailed code valid 10 minutes
   SESSION_DAYS: 30,                 // organizer stays signed in 30 days
   MAX_CODE_REQUESTS_PER_HOUR: 5,
+  SUPPORT_URL: 'https://ntp-it.on.spiceworks.com',  // NTP-IT help desk, shown to people who need help
+  EMAIL_SUBJECT_PREFIX: '[NTP-IT] ',
+  MAX_ACCESS_REQUESTS_PER_HOUR: 30, // organizer access requests, all emails together
 
   // Caching
   CHAPTER_STATS_CACHE_SECONDS: 30,
@@ -36,10 +43,11 @@ const CONFIG = {
   ACCESS: { LINK: 1, LINK_PIN: 2, ROSTER: 3 },
 };
 
-/** Sheet (tab) names and their header rows. Setup.gs creates these. */
+/** Sheet (tab) names and their header rows. Setup.gs creates these.
+ *  New columns may be ADDED AT THE END (then run setupMasterSheets); never rename or reorder. */
 const SHEETS = {
   Chapters:      ['chapterId', 'name', 'accessLevel', 'active'],
-  Organizers:    ['email', 'chapterId', 'name', 'active'],
+  Organizers:    ['email', 'chapterId', 'name', 'active', 'requestedAt', 'approvedAt', 'note'],
   Sessions:      ['token', 'email', 'expires'],
   Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId'],
   Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt'],
@@ -48,4 +56,10 @@ const SHEETS = {
   Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId'],
   Scores:        ['eventId', 'nationalWineId', 'tasterId', 'score', 'timestamp', 'source'],
   NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated'],
+};
+
+/** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */
+const CHECKBOX_COLUMNS = {
+  Chapters:   ['active'],
+  Organizers: ['active'],
 };

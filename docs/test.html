@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><body style="font:16px sans-serif;padding:20px">
+<h2>API test</h2>
+<pre id="out">Running…</pre>
+<script src="js/config.js"></script>
+<script>
+const out = document.getElementById('out');
+const log = t => out.textContent += '\n' + t;
+out.textContent = 'API_URL = ' + window.API_URL;
+fetch(window.API_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ action: 'ping' })
+})
+.then(r => r.text()).then(t => log('PING reply: ' + t))
+.then(() => fetch(window.API_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ action: 'requestCode', email: 'ntp-it@americanwinesociety.net' })
+}))
+.then(r => r.text()).then(t => log('REQUESTCODE reply: ' + t))
+.catch(e => log('ERROR: ' + e));
+</script>
+</body></html>

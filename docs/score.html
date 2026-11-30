@@ -107,7 +107,7 @@ async function send() {
 setInterval(async () => {
   if (!state.tasterId) return;
   try {
-    const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }));
+    const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }), { quiet: true });
     if (d.status === 'revealed') renderResults(d);
   } catch {}
 }, 30000);

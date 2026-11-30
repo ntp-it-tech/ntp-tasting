@@ -1,0 +1,93 @@
+# NTP Tasting — project guide for Claude Code (and humans)
+
+American Wine Society National Tasting Project (NTP) chapter tasting system, 2027 rebuild.
+Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov 2026.
+
+## What it does
+- **Organizers** (registered in the Organizers sheet) sign in with email + 6-digit emailed code (no Google login), on phone or desktop. They create a tasting, pick and order wines, open/close scoring, reveal results, download the offline kit, enter paper scores, and see stats.
+- **Tasters**: anyone with the chapter's event link + event PIN. No Google sign-in, no permission prompts. Score on phone; see own + chapter + national results after the organizer reveals.
+- **Offline chapters** (no internet at the event): organizer downloads a kit (presentation PDF of only their wines, in order + printable score sheet), collects paper scores, enters them later in the organizer grid.
+- All data lives in ONE master spreadsheet in tidy tables. Apps Script computes chapter stats on request and national stats on a 10-minute trigger. No per-chapter spreadsheet copies (that was the old 2026 system).
+
+## Architecture
+- `docs/` — front end, static HTML/JS, served by GitHub Pages (main branch, /docs). Talks to Apps Script with `fetch` POST, `Content-Type: text/plain` (avoids CORS preflight). Pages: `organizer.html`, `score.html`, `index.html`, `test.html` (API connectivity test).
+- `docs/js/config.js` — `window.API_URL` = the web app's **/exec** URL.
+- `src/` — Apps Script backend (single source of truth; edit only here, never in the browser editor).
+  - `Router.gs` doPost dispatcher; `ACTIONS` table maps action → function + auth level (public / taster / organizer)
+  - `Auth.gs` organizer code sign-in + sessions; taster access (event token + PIN, or member token)
+  - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
+  - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
+  - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
+- `dev/.clasp.json` and `prod/.clasp.json` both use `rootDir: ../src`. `prod/.claspignore` excludes Tests.gs.
+- Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
+
+## Accounts — important
+- Everything is owned by **ntp-it@americanwinesociety.net** (Google Workspace, managed). This replaced the old awsntp@gmail.com account.
+- clasp must be logged in as ntp-it: check with `clasp login --status` (clasp 2.4.x; there is no `show-authorized-user` command). Browser work on Apps Script / the sheet must be in the **ntp-it Chrome profile**.
+- Master sheet "NTP tasting Master" is owned by ntp-it.
+
+## Script Properties (Project Settings → Script Properties), per project
+- `MASTER_SPREADSHEET_ID` — ID only (between /d/ and /edit), not the URL
+- `MASTER_DECK_ID` — master Google Slides deck (not created yet)
+- `ADMIN_EMAIL` — ntp-it@americanwinesociety.net
+- `ENVIRONMENT` — DEV or PROD
+- `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns)
+
+## Organizer registration
+- Anyone can click **Request organizer access** on the sign-in page → Organizers row with `active` FALSE, email to ADMIN_EMAIL.
+- Admin (signed in as ADMIN_EMAIL; must also have an active Organizers row) approves in **Manage organizers** on the organizer page (`organizer.html#admin`) → organizer emailed at once. Or tick `active` in the sheet → `processApprovals` trigger emails them within 10 min.
+- Admin screen also: add organizer directly, change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register or contact admin at <CONFIG.SUPPORT_URL>").
+- All app emails go through `sendMail_` and carry the `[NTP-IT]` subject prefix (CONFIG.EMAIL_SUBJECT_PREFIX).
+- Row state: active TRUE = can sign in; not active + no `approvedAt` = pending; not active + `approvedAt` = deactivated.
+- Code: `src/Organizers.gs`.
+
+## Projects / IDs
+- DEV script ID: 1QkCOHt2NMwUumImrqXDAF-M0wCO_gobynt0LSSox9jA1c20VkSIXL8XE
+- DEV deployment ID: AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk
+- PROD: not created yet. Keep dev/prod split at least for the first year.
+
+## Everyday workflow
+- Test locally: VS Code Live Server ("Go Live") → http://127.0.0.1:5500/organizer.html
+  (taster links built there start with 127.0.0.1 — only work on this Mac; for phones use the Mac's LAN IP or GitHub Pages)
+- After changing `src/`: Run Task → **Push + update DEV web app** (⇧⌘B). This pushes with --force and updates the existing deployment to a new version; /exec URL stays the same. Then hard-reload the page (⌘⇧R).
+- A plain `clasp push` alone does NOT change what the web app runs — the deployment is a frozen version.
+- After changing `docs/`: commit and `git push` (once GitHub Pages is set up); locally just reload.
+- Health check: run `checkSetup` in the Apps Script editor and read the log.
+
+## Master slide deck convention
+- Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: W001`).
+- Slides to include in every kit (title, instructions) have `ALWAYS` in their notes.
+- After editing the deck, run `buildSlideMap` (writes slide objectIds into the Wines tab).
+
+## Symptom → fix (real problems hit during setup)
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Error retrieving access token: invalid_grant` | clasp login expired | `clasp logout` then `clasp login` (choose ntp-it) |
+| `No valid .../.clasp.json project file` | ran clasp in the top folder | `cd dev` (or use the VS Code tasks) |
+| "Manifest file has been updated. Push and overwrite?" | Google's copy of appsscript.json changed | answer **y** — local src is the master |
+| "You need access" page signed in as another account | browser default account ≠ owner | open in the ntp-it Chrome profile; check avatar inside the page |
+| `Exception: Invalid argument: id` at Db.gs | MASTER_SPREADSHEET_ID missing or wrong | add/fix the Script Property |
+| Page shows "Failed to fetch" | config.js had a `script.googleusercontent.com/...echo` URL (one-time redirect) | use the `script.google.com/macros/s/.../exec` URL from Deploy → Manage deployments |
+| /dev (test deployment) URL from pages | /dev requires the caller to be signed in as an editor | always use /exec; update the version instead |
+| VS Code tasks won't run, banner "Restricted Mode" | folder not trusted | click Manage → Trust |
+| Sign-in code doesn't arrive | spam folder, or 5 requests/hour/email rate limit | wait an hour or check spam |
+| Organizer can't sign in | `active` not boolean TRUE, or chapterId not in Chapters | fix the row; checkSetup flags this |
+
+## Not built yet (next steps, roughly in order)
+1. Full test of the tasting flow on DEV (create → wines → open → score → reveal → stats)
+2. Master slide deck + MASTER_DECK_ID + buildSlideMap; test the offline kit
+3. GitHub repo + GitHub Pages
+4. PROD project + PROD deployment ID in .vscode/tasks.json
+5. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
+6. QR code for the taster link on the organizer page
+7. Level-3 access: personal member links emailed from a roster
+8. Import of scores from old-style chapter spreadsheets, if needed
+9. Handoff guide for a non-developer successor ("Running NTP")
+
+## Conventions
+- Never hard-code IDs in code; use Script Properties.
+- Every write goes through `withLock_`. Errors safe for users are `AppError`; others are logged and shown as "Server error".
+- Score range 0–20 (CONFIG.SCORE_MIN/MAX).
+- Don't rename/reorder sheet header columns; SHEETS in Config.gs is the schema. New columns go at the END, then run `setupMasterSheets` (it appends missing trailing headers).
+- Anything user-typed rendered with innerHTML goes through `esc()` (docs/js/api.js).
+- Every server call shows busy feedback automatically (`Busy` in api.js); pass `{ quiet: true }` for background calls.

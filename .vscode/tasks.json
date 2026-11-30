@@ -1,10 +1,25 @@
 {
+  // Deployment IDs = the AKfycb... part of each /exec URL.
+  // DEV is filled in. Paste the PROD one in "PROD_DEPLOYMENT_ID" below once PROD is deployed.
   "version": "2.0.0",
   "tasks": [
-    { "label": "clasp: push DEV",  "type": "shell", "command": "clasp push", "options": { "cwd": "${workspaceFolder}/dev" },  "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
-    { "label": "clasp: push PROD", "type": "shell", "command": "clasp push", "options": { "cwd": "${workspaceFolder}/prod" }, "problemMatcher": [] },
-    { "label": "clasp: deploy PROD (new version)", "type": "shell", "command": "clasp push && clasp deploy --description \"prod $(date +%Y-%m-%d)\"", "options": { "cwd": "${workspaceFolder}/prod" }, "problemMatcher": [] },
+    {
+      "label": "Push + update DEV web app",
+      "type": "shell",
+      "command": "clasp push --force && (clasp deploy -i AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk -d \"dev $(date '+%Y-%m-%d %H:%M')\" || clasp update-deployment AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk)",
+      "options": { "cwd": "${workspaceFolder}/dev" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Push + update PROD web app",
+      "type": "shell",
+      "command": "ID=PROD_DEPLOYMENT_ID; if [ \"$ID\" = PROD_DEPLOYMENT_ID ]; then echo 'Paste the PROD deployment ID into .vscode/tasks.json first.'; exit 1; fi; read -p 'Update the LIVE PROD web app used by chapters? (y/N) ' a; [ \"$a\" = y ] && clasp push --force && (clasp deploy -i $ID -d \"prod $(date '+%Y-%m-%d %H:%M')\" || clasp update-deployment $ID)",
+      "options": { "cwd": "${workspaceFolder}/prod" },
+      "problemMatcher": []
+    },
+    { "label": "clasp: push DEV (code only)", "type": "shell", "command": "clasp push", "options": { "cwd": "${workspaceFolder}/dev" }, "problemMatcher": [] },
     { "label": "clasp: open DEV in browser", "type": "shell", "command": "clasp open", "options": { "cwd": "${workspaceFolder}/dev" }, "problemMatcher": [] },
-    { "label": "clasp: logs DEV", "type": "shell", "command": "clasp logs", "options": { "cwd": "${workspaceFolder}/dev" }, "problemMatcher": [] }
+    { "label": "clasp: open PROD in browser", "type": "shell", "command": "clasp open", "options": { "cwd": "${workspaceFolder}/prod" }, "problemMatcher": [] }
   ]
 }

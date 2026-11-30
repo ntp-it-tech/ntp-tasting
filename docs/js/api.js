@@ -1,16 +1,69 @@
 // Shared helpers for all pages.
 
-/** Call the Apps Script backend. text/plain avoids the CORS preflight Apps Script can't answer. */
-async function api(action, params = {}) {
-  const res = await fetch(window.API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ action }, params)),
-  });
-  const out = await res.json();
-  if (!out.ok) throw new Error(out.error || 'Request failed');
-  return out.data;
+/** Call the Apps Script backend. text/plain avoids the CORS preflight Apps Script can't answer.
+ *  Shows a "Working, please wait…" banner and disables the clicked button until the call finishes.
+ *  Pass { quiet: true } as the third argument for background calls (polling, retries). */
+async function api(action, params = {}, opts = {}) {
+  const quiet = opts.quiet;
+  if (!quiet) Busy.start();
+  try {
+    const res = await fetch(window.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, params)),
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'Request failed');
+    return out.data;
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error('Could not reach the server — check your connection and try again.');
+    throw e;
+  } finally {
+    if (!quiet) Busy.end();
+  }
 }
+
+/** Busy feedback: a fixed banner plus the button that started the work, disabled until all calls finish. */
+const Busy = {
+  pending: 0, buttons: new Set(), lastClicked: null,
+  start() {
+    this.pending++;
+    const b = this.lastClicked;
+    if (b && !this.buttons.has(b)) {
+      this.buttons.add(b);
+      b.dataset.label = b.innerHTML;
+      b.disabled = true; b.classList.add('busy');
+      b.innerHTML = '<span class="spinner"></span> Please wait…';
+    }
+    this.banner().hidden = false;
+  },
+  end() {
+    this.pending = Math.max(0, this.pending - 1);
+    // Wait a moment: handlers often chain a second call right after the first (save → reload).
+    setTimeout(() => {
+      if (this.pending) return;
+      this.buttons.forEach(b => { b.disabled = false; b.classList.remove('busy'); b.innerHTML = b.dataset.label; });
+      this.buttons.clear();
+      this.banner().hidden = true;
+    }, 150);
+  },
+  banner() {
+    let el = document.getElementById('busy');
+    if (!el) {
+      el = Object.assign(document.createElement('div'), { id: 'busy', hidden: true });
+      el.innerHTML = '<span class="spinner"></span> Working, please wait…';
+      document.body.appendChild(el);
+    }
+    return el;
+  },
+};
+// Remember which button was clicked; the call it triggers attaches to it.
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  Busy.lastClicked = b;
+  setTimeout(() => { if (Busy.lastClicked === b) Busy.lastClicked = null; }, 0);
+}, true);
 
 /** Organizer session kept in this browser. */
 const Session = {
@@ -20,9 +73,9 @@ const Session = {
 };
 
 /** Organizer API call (adds the session token). */
-function orgApi(action, params = {}) {
+function orgApi(action, params = {}, opts) {
   const s = Session.get();
-  return api(action, Object.assign({ session: s && s.session }, params));
+  return api(action, Object.assign({ session: s && s.session }, params), opts);
 }
 
 /** Save a base64 PDF as a download. */
@@ -35,5 +88,7 @@ function downloadBase64(filename, base64, mime = 'application/pdf') {
 }
 
 const $ = sel => document.querySelector(sel);
+/** Escape text before putting it into innerHTML (anything typed by users). */
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function show(id) { document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== id); }
 function msg(text, isError) { const m = $('#msg'); if (m) { m.textContent = text || ''; m.className = isError ? 'error' : ''; } }

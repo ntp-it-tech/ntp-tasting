@@ -14,6 +14,14 @@ const ACTIONS = {
   requestCode:   { fn: p => requestCode(p),   auth: 'public' },
   verifyCode:    { fn: p => verifyCode(p),    auth: 'public' },
   signOut:       { fn: (p, ctx) => signOut(ctx), auth: 'organizer' },
+  me:            { fn: (p, ctx) => me(ctx),      auth: 'organizer' },
+
+  // Organizer access requests (public) and admin management
+  listChapters:         { fn: () => listChapters(),                   auth: 'public' },
+  requestAccess:        { fn: p => requestAccess(p),                  auth: 'public' },
+  adminListOrganizers:  { fn: (p, ctx) => adminListOrganizers(ctx),   auth: 'organizer' },
+  adminSaveOrganizer:   { fn: (p, ctx) => adminSaveOrganizer(p, ctx), auth: 'organizer' },
+  adminDeleteOrganizer: { fn: (p, ctx) => adminDeleteOrganizer(p, ctx), auth: 'organizer' },
 
   // Organizer actions
   listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },

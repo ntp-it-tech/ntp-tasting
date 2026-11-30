@@ -10,22 +10,16 @@ function requestCode(p) {
   if (!email) throw new AppError('Enter your email');
 
   const cache = CacheService.getScriptCache();
-  const rlKey = 'rl:' + email;
-  const count = Number(cache.get(rlKey) || 0);
-  if (count >= CONFIG.MAX_CODE_REQUESTS_PER_HOUR) throw new AppError('Too many requests — try again later');
-  cache.put(rlKey, String(count + 1), 3600);
+  rateLimit_('rl:' + email, CONFIG.MAX_CODE_REQUESTS_PER_HOUR);
 
   const org = findOne_('Organizers', o => String(o.email).toLowerCase() === email && o.active === true);
   // Same reply whether or not the email is registered (don't reveal who is).
   if (org) {
     const code = randomDigits_(6);
     cache.put('code:' + email, code, CONFIG.CODE_TTL_SECONDS);
-    MailApp.sendEmail({
-      to: email,
-      subject: 'Your NTP tasting sign-in code: ' + code,
-      body: 'Your sign-in code is ' + code + '\n\nIt expires in 10 minutes. ' +
-            'If you did not request it, you can ignore this email.',
-    });
+    sendMail_(email, 'Your NTP tasting sign-in code: ' + code,
+      'Your sign-in code is ' + code + '\n\nIt expires in 10 minutes. ' +
+      'If you did not request it, you can ignore this email.');
   }
   return { sent: true };
 }
@@ -39,7 +33,7 @@ function verifyCode(p) {
   cache.remove('code:' + email);
 
   const org = findOne_('Organizers', o => String(o.email).toLowerCase() === email && o.active === true);
-  if (!org) throw new AppError('Not a registered organizer');
+  if (!org) throw new AppError(notApprovedText_());
 
   const token = randomToken_(40);
   const expires = new Date(Date.now() + CONFIG.SESSION_DAYS * 86400000);
@@ -47,7 +41,20 @@ function verifyCode(p) {
 
   const chapter = findOne_('Chapters', c => c.chapterId === org.chapterId);
   return { session: token, email, name: org.name, chapterId: org.chapterId,
-           chapterName: chapter ? chapter.name : org.chapterId };
+           chapterName: chapter ? chapter.name : org.chapterId, isAdmin: isAdminEmail_(email) };
+}
+
+/** Current organizer's profile (the page calls this on load so name/chapter/admin stay current). */
+function me(ctx) {
+  const o = ctx.organizer;
+  const org = findOne_('Organizers', r => lower_(r.email) === lower_(o.email));
+  const chapter = findOne_('Chapters', c => c.chapterId === o.chapterId);
+  return { email: o.email, name: org ? org.name : '', chapterId: o.chapterId,
+           chapterName: chapter ? chapter.name : o.chapterId, isAdmin: o.isAdmin };
+}
+
+function isAdminEmail_(email) {
+  return !!CONFIG.ADMIN_EMAIL && lower_(email) === lower_(CONFIG.ADMIN_EMAIL);
 }
 
 function signOut(ctx) {
@@ -65,10 +72,10 @@ function requireOrganizer_(token) {
   const s = findOne_('Sessions', r => r.token === token);
   if (!s || new Date(s.expires) < new Date()) throw new AppError('Session expired — please sign in again');
   const org = findOne_('Organizers', o => String(o.email).toLowerCase() === String(s.email).toLowerCase() && o.active === true);
-  if (!org) throw new AppError('Organizer access removed');
+  if (!org) throw new AppError(notApprovedText_());
 
   const ctx = { token, email: s.email, chapterId: org.chapterId,
-                isAdmin: String(s.email).toLowerCase() === String(CONFIG.ADMIN_EMAIL || '').toLowerCase() };
+                isAdmin: isAdminEmail_(s.email) };
   cache.put('sess:' + token, JSON.stringify(ctx), 300);   // re-check every 5 min
   return ctx;
 }
