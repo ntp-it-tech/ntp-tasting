@@ -92,6 +92,20 @@ function downloadBase64(filename, base64, mime = 'application/pdf') {
 }
 
 const $ = sel => document.querySelector(sel);
+
+/** Score boxes: mark out-of-range values red. Returns how many are bad. Empty boxes are fine. */
+function checkScoreInputs(inputs, min, max) {
+  let bad = 0;
+  inputs.forEach(i => {
+    const n = Number(i.value);
+    const wrong = i.value !== '' && (isNaN(n) || n < min || n > max);
+    i.classList.toggle('invalid', wrong);
+    const block = i.closest('.wine-score, td');
+    if (block) block.classList.toggle('invalid', wrong);
+    if (wrong) bad++;
+  });
+  return bad;
+}
 /** Escape text before putting it into innerHTML (anything typed by users). */
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function show(id) { document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== id); }

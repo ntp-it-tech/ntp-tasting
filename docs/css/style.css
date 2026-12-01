@@ -23,6 +23,12 @@ td input { padding: 6px; font-size: 16px; text-align: center; }
 #msg.error { color: #b00020; }
 textarea { width: 100%; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-height: 70px; }
 a.link { color: var(--wine); }
+input.invalid { border: 2px solid #b00020; background: #fde8ea; color: #b00020; }
+.wine-score.invalid { background: #fde8ea; border-radius: 8px; }
+.wine-score.invalid .pos { color: #b00020; }
+td.invalid { background: #fde8ea; }
+.range-error { color: #b00020; font-weight: 600; margin: 8px 0 0; }
+.notice { background: #fff3c4; border-color: #e8d48a; color: #5a4300; font-weight: 600; }
 .badge { display: inline-block; min-width: 1.4em; padding: 0 .45em; border-radius: 1em; background: #fff3c4; color: #5a4300; font-size: 14px; margin-left: 4px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 1em; font-size: 13px; border: 1px solid var(--line); }
 .pill.active { background: #e3f3e3; color: #1e5e1e; } .pill.inactive { background: #eee; color: #555; } .pill.pending { background: #fff3c4; color: #5a4300; }

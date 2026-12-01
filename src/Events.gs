@@ -89,6 +89,7 @@ function getEventAdmin(p, ctx) {
     .forEach(s => (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score);
   return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
+           scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
                       .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, scores: scores[t.tasterId] || {} })) };
 }

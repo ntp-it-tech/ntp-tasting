@@ -102,8 +102,10 @@
 
     <div class="card">
       <strong>Enter scores</strong> <span class="muted">(from paper sheets, or live)</span>
+      <div><span id="scoredCount"></span> <span class="muted" id="liveNote"></span></div>
       <div style="overflow-x:auto"><table id="grid"></table></div>
       <button class="secondary" id="addRow">Add taster</button>
+      <p class="range-error" id="gridError" hidden></p>
       <button id="saveGrid">Save scores</button>
     </div>
 
@@ -318,7 +320,7 @@ async function openEvent(eventId) {
 
 document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => {
   try { const d = await orgApi('setStatus', { eventId: current.eventId, status: b.dataset.status });
-        $('#evStatus').textContent = current.status = d.status; msg('Status: ' + d.status); }
+        $('#evStatus').textContent = current.status = d.status; renderCount(); msg('Status: ' + d.status); }
   catch (e) { msg(e.message, true); }
 });
 $('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
@@ -365,11 +367,51 @@ function renderGrid(extraRows = 0) {
       <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
       ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
   $('#grid').innerHTML = head + current.tasters.map(row).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(row).join('');
+  gridDirty = false;
+  renderCount();
+  validateGrid();
 }
+
+/** "12 of 15 tasters have scored all 3 wines" + live-update note. */
+function renderCount() {
+  const n = current.wines.length, t = current.tasters;
+  const all = t.filter(x => n && Object.keys(x.scores).length >= n).length;
+  $('#scoredCount').textContent = t.length ? `${all} of ${t.length} taster(s) have scored all ${n} wines.` : 'No tasters yet.';
+  $('#liveNote').textContent = current.status !== 'open' ? ''
+    : gridDirty ? 'Live updates paused while you edit — press Save scores to resume.'
+    : 'Updates by itself every 10 seconds.';
+}
+
+// Live updates while scoring is open: new phone scores appear without reloading.
+// Never redraw the grid while the organizer is typing in it (would lose their entries).
+let gridDirty = false;
+$('#grid').addEventListener('input', () => { validateGrid(); if (!gridDirty) { gridDirty = true; renderCount(); } });
+
+function validateGrid() {
+  const min = current.scoreMin ?? 0, max = current.scoreMax ?? 20;
+  const bad = checkScoreInputs(document.querySelectorAll('#grid [data-wine]'), min, max);
+  $('#gridError').hidden = !bad;
+  $('#gridError').textContent = `Scores must be between ${min} and ${max}. Fix the red box${bad > 1 ? 'es' : ''} to save.`;
+  $('#saveGrid').disabled = !!bad;
+  return bad;
+}
+setInterval(async () => {
+  if (!current || current.status !== 'open' || $('#event').hidden || document.hidden) return;
+  try {
+    const id = current.eventId;
+    const d = await orgApi('getEventAdmin', { eventId: id }, { quiet: true });
+    if (!current || current.eventId !== id) return;          // organizer moved on meanwhile
+    current.tasters = d.tasters;
+    const typing = $('#grid').contains(document.activeElement);
+    if (gridDirty || typing) renderCount(); else renderGrid();
+    if ($('#stats').innerHTML) loadStats(true);
+  } catch {}
+}, 10000);
 $('#addRow').onclick = () => { const r = document.createElement('tbody');
   r.innerHTML = `<tr data-taster=""><td><input class="tname"></td>${current.wines.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}"></td>`).join('')}</tr>`;
   $('#grid').appendChild(r.firstElementChild); };
 $('#saveGrid').onclick = async () => {
+  if (validateGrid()) return;
   const rows = [...document.querySelectorAll('#grid tr[data-taster]')].map(tr => {
     const scores = {};
     tr.querySelectorAll('[data-wine]').forEach(i => { if (i.value !== '') scores[i.dataset.wine] = Number(i.value); });
@@ -381,16 +423,17 @@ $('#saveGrid').onclick = async () => {
 };
 
 // ---------- Results ----------
-$('#refresh').onclick = async () => {
+$('#refresh').onclick = () => loadStats(false);
+async function loadStats(quiet) {
   try {
-    const d = await orgApi('getPresenter', { eventId: current.eventId });
+    const d = await orgApi('getPresenter', { eventId: current.eventId }, { quiet });
     const nat = Object.fromEntries(d.national.map(n => [n.id, n]));
     $('#stats').innerHTML = `<table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th></tr>
       ${d.chapter.wines.map(w => `<tr><td>${w.position}</td><td style="text-align:left">${w.name || ''}</td><td>${w.n}</td>
       <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
       <td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('')}</table>`;
-  } catch (e) { msg(e.message, true); }
-};
+  } catch (e) { if (!quiet) msg(e.message, true); }
+}
 
 start();
 </script>

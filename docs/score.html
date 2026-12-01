@@ -31,7 +31,9 @@
   <section id="score" data-view hidden>
     <h2>Your scores</h2>
     <p class="muted" id="scale"></p>
+    <div class="card notice" id="closedNote" hidden>Scoring is closed — sit tight, the results are coming.</div>
     <div id="wineList"></div>
+    <p class="range-error" id="rangeError" hidden></p>
     <button id="saveBtn">Save my scores</button>
     <p class="muted">Scores are kept on this phone and re-sent automatically if the connection drops.</p>
     <p class="muted">Not <span id="meName"></span>? <a class="link" href="#" id="switchTaster">Join as someone else</a></p>
@@ -78,7 +80,7 @@ $('#switchTaster').onclick = e => {
   $('#name').value = ''; $('#pin').value = pin || '';
   show('join'); msg('');
 };
-$('#saveBtn').onclick = () => { collect(); send(); };
+$('#saveBtn').onclick = () => { if (validate()) return; collect(); send(); };
 
 async function join(displayName) {
   try {
@@ -90,7 +92,8 @@ async function join(displayName) {
     if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
     if (d.status === 'revealed') return loadResults();
     renderScores(); show('score'); msg('');
-    if (Object.keys(state.pending).length) send();
+    applyStatus(d.status);
+    if (d.status === 'open' && Object.keys(state.pending).length) send();
   } catch (err) { show('join'); msg(err.message, true); }
 }
 
@@ -103,12 +106,25 @@ function renderScores() {
       <input type="number" inputmode="decimal" step="0.5" min="${state.min}" max="${state.max}"
              data-wine="${w.id}" value="${state.pending[w.id] ?? ''}">
     </div>`).join('');
-  document.querySelectorAll('[data-wine]').forEach(i => i.onchange = () => { collect(); });
+  document.querySelectorAll('[data-wine]').forEach(i => {
+    i.oninput = validate;
+    i.onchange = () => { if (!validate()) collect(); };
+  });
+  validate();
+}
+
+/** Red box + no saving while any score is outside the scale. Returns the number of bad boxes. */
+function validate() {
+  const bad = checkScoreInputs(document.querySelectorAll('#wineList [data-wine]'), state.min, state.max);
+  $('#rangeError').hidden = !bad;
+  $('#rangeError').textContent = `Scores must be between ${state.min} and ${state.max}. Fix the red box${bad > 1 ? 'es' : ''} to save.`;
+  if (lastStatus === 'open' || lastStatus === null) $('#saveBtn').disabled = !!bad;
+  return bad;
 }
 
 function collect() {
-  document.querySelectorAll('[data-wine]').forEach(i => {
-    if (i.value !== '') state.pending[i.dataset.wine] = Number(i.value);
+  document.querySelectorAll('#wineList [data-wine]').forEach(i => {
+    if (i.value !== '' && !i.classList.contains('invalid')) state.pending[i.dataset.wine] = Number(i.value);
   });
   store.set(state);
 }
@@ -120,21 +136,40 @@ async function send() {
     const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending }));
     msg(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
   } catch (err) {
-    if (!err.network) return msg(err.message, true);   // e.g. "Scoring is closed": retrying won't help
+    if (/closed/i.test(err.message)) { applyStatus('closed'); return msg(''); }
+    if (!err.network) return msg(err.message, true);   // retrying won't help
     msg('No connection — your scores are kept on this phone and will be sent in 20 seconds.', true);
     clearTimeout(send.retry);
     send.retry = setTimeout(send, 20000);
   }
 }
 
-// Check every 30 s whether the organizer has revealed results.
+// Follow the organizer: every 15 s check the status and update this screen.
+//   open → score boxes on   closed → boxes off, "results are coming"   revealed → results
+let lastStatus = null;
+function applyStatus(status) {
+  lastStatus = status;
+  const closed = status !== 'open';
+  document.querySelectorAll('#wineList input').forEach(i => i.disabled = closed);
+  $('#saveBtn').hidden = closed;
+  $('#closedNote').hidden = !closed;
+  $('#closedNote').textContent = status === 'setup'
+    ? 'Scoring hasn\'t opened yet — your organizer will open it shortly.'
+    : 'Scoring is closed — sit tight, the results are coming.';
+}
+
 setInterval(async () => {
-  if (!state.tasterId) return;
+  if (!state.tasterId || document.hidden) return;
   try {
     const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }), { quiet: true });
-    if (d.status === 'revealed') renderResults(d);
+    if (d.status === 'revealed') { if (lastStatus !== 'revealed' || $('#results').hidden) renderResults(d); return; }
+    if (!$('#results').hidden) { renderScores(); show('score'); }   // organizer reopened scoring after a reveal
+    if (d.status !== lastStatus) {
+      applyStatus(d.status);
+      if (d.status === 'open') msg('Scoring is open again.');
+    }
   } catch {}
-}, 30000);
+}, 15000);
 
 async function loadResults() {
   const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }));
@@ -149,6 +184,7 @@ function renderResults(d) {
   $('#resultsBody').innerHTML = `
     <table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>
     <p class="muted">${d.chapter.tasterCount} tasters in your chapter.</p>`;
+  lastStatus = 'revealed';
   show('results'); msg('');
 }
 </script>
