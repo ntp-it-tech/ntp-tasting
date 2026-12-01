@@ -103,7 +103,7 @@ function requireTasterAccess_(p) {
 
   let member = null;
   if (level === CONFIG.ACCESS.LINK_PIN) {
-    if (String(p.pin || '') !== String(ev.pin)) throw new AppError('Wrong event PIN');
+    if (pinStr_(p.pin) !== pinStr_(ev.pin)) throw new AppError('Wrong event PIN');
   } else if (level === CONFIG.ACCESS.ROSTER) {
     member = findOne_('Members', m => m.memberToken === p.m && m.chapterId === ev.chapterId);
     if (!member) throw new AppError('Personal link not recognized');

@@ -32,10 +32,10 @@ function getKit(p, ctx) {
   const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId) || { name: ev.chapterId };
 
   return {
-    presentation: { filename: `${chapter.name} ${ev.date} presentation.pdf`,
+    presentation: { filename: `${chapter.name} ${dateStr_(ev.date)} presentation.pdf`,
                     base64: Utilities.base64Encode(buildPresentationPdf_(wines).getBytes()) },
-    scoreSheet:   { filename: `${chapter.name} ${ev.date} score sheet.pdf`,
-                    base64: Utilities.base64Encode(buildScoreSheetPdf_(chapter.name, ev.date, wines).getBytes()) },
+    scoreSheet:   { filename: `${chapter.name} ${dateStr_(ev.date)} score sheet.pdf`,
+                    base64: Utilities.base64Encode(buildScoreSheetPdf_(chapter.name, dateStr_(ev.date), wines).getBytes()) },
   };
 }
 

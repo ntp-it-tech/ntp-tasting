@@ -100,6 +100,16 @@ function randomToken_(len) {
   return out;
 }
 
+/** Sheets turns "0427" into 427; always read a PIN back as 4 digits. */
+function pinStr_(v) {
+  return String(v === undefined || v === null ? '' : v).trim().padStart(4, '0');
+}
+
+/** Sheets turns "2026-12-05" into a Date; always hand dates out as yyyy-MM-dd. */
+function dateStr_(v) {
+  return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || '');
+}
+
 function randomDigits_(n) {
   let s = '';
   for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10);

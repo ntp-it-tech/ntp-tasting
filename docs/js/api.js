@@ -16,7 +16,11 @@ async function api(action, params = {}, opts = {}) {
     if (!out.ok) throw new Error(out.error || 'Request failed');
     return out.data;
   } catch (e) {
-    if (e instanceof TypeError) throw new Error('Could not reach the server — check your connection and try again.');
+    if (e instanceof TypeError) {
+      const err = new Error('Could not reach the server — check your connection and try again.');
+      err.network = true;
+      throw err;
+    }
     throw e;
   } finally {
     if (!quiet) Busy.end();

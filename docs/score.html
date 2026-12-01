@@ -9,6 +9,12 @@
 <body>
 <header id="title">National Tasting</header>
 <main>
+  <!-- Returning taster: shown while we reconnect -->
+  <section id="loading" data-view hidden>
+    <h2>Opening your tasting…</h2>
+    <p class="muted">Welcome back<span id="wbName"></span>.</p>
+  </section>
+
   <!-- Join -->
   <section id="join" data-view>
     <h2>Join the tasting</h2>
@@ -28,6 +34,7 @@
     <div id="wineList"></div>
     <button id="saveBtn">Save my scores</button>
     <p class="muted">Scores are kept on this phone and re-sent automatically if the connection drops.</p>
+    <p class="muted">Not <span id="meName"></span>? <a class="link" href="#" id="switchTaster">Join as someone else</a></p>
   </section>
 
   <!-- Results -->
@@ -53,10 +60,24 @@ let state = store.get();   // { tasterId, pin, pending: {wineId: score}, wines, 
 
 if (access.m) $('#pinBox').hidden = true;
 if (!access.e || !access.t) { show('join'); msg('This link is incomplete — ask your organizer for the tasting link.', true); }
-else if (state.tasterId) join();      // returning on the same phone
+else if (state.tasterId) {             // returning on the same phone
+  $('#wbName').textContent = state.name ? ', ' + state.name : '';
+  show('loading'); join();
+}
 else show('join');
 
-$('#joinBtn').onclick = () => { state.pin = $('#pin').value.trim(); join($('#name').value.trim()); };
+$('#joinBtn').onclick = () => { state.pin = $('#pin').value.trim(); state.name = $('#name').value.trim(); join(state.name); };
+
+// Sharing a phone: forget this taster on this device (their saved scores stay on the server).
+$('#switchTaster').onclick = e => {
+  e.preventDefault();
+  if (!confirm('Start as a different taster on this phone? Scores already saved stay saved.')) return;
+  clearTimeout(send.retry);
+  const pin = state.pin;
+  state = { pin }; store.set(state);
+  $('#name').value = ''; $('#pin').value = pin || '';
+  show('join'); msg('');
+};
 $('#saveBtn').onclick = () => { collect(); send(); };
 
 async function join(displayName) {
@@ -74,6 +95,7 @@ async function join(displayName) {
 }
 
 function renderScores() {
+  $('#meName').textContent = state.name || 'you';
   $('#scale').textContent = `Score each wine from ${state.min} to ${state.max}.`;
   $('#wineList').innerHTML = state.wines.map(w => `
     <div class="wine-score">
@@ -98,8 +120,10 @@ async function send() {
     const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending }));
     msg(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
   } catch (err) {
-    msg(err.message + ' — will retry in 20 seconds.', true);
-    setTimeout(send, 20000);
+    if (!err.network) return msg(err.message, true);   // e.g. "Scoring is closed": retrying won't help
+    msg('No connection — your scores are kept on this phone and will be sent in 20 seconds.', true);
+    clearTimeout(send.retry);
+    send.retry = setTimeout(send, 20000);
   }
 }
 

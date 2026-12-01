@@ -11,7 +11,8 @@ function listWines() {
 
 function listEvents(ctx) {
   return findRows_('Events', e => e.chapterId === ctx.organizer.chapterId)
-    .map(e => ({ eventId: e.eventId, date: e.date, status: e.status }));
+    .map(e => ({ eventId: e.eventId, date: dateStr_(e.date), status: e.status }))
+    .sort((a, b) => b.date.localeCompare(a.date));   // newest first
 }
 
 function createEvent(p, ctx) {
@@ -82,10 +83,14 @@ function eventWines_(eventId) {
 
 function getEventAdmin(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
-  return { eventId: ev.eventId, date: ev.date, status: ev.status,
-           pin: ev.pin, joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
+  // Existing scores, so the organizer grid shows what's saved (phone and paper).
+  const scores = {};
+  findRows_('Scores', s => s.eventId === ev.eventId)
+    .forEach(s => (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score);
+  return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
+           pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
-                      .map(t => ({ tasterId: t.tasterId, displayName: t.displayName })) };
+                      .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, scores: scores[t.tasterId] || {} })) };
 }
 
 /** Taster joins: returns their tasterId and the wine list (no answers revealed). */

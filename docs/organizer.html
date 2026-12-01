@@ -362,8 +362,8 @@ function renderGrid(extraRows = 0) {
   const w = current.wines;
   const head = `<tr><th>Taster</th>${w.map(x => `<th>${x.position}</th>`).join('')}</tr>`;
   const row = t => `<tr data-taster="${t ? t.tasterId : ''}">
-      <td><input value="${t ? t.displayName : ''}" class="tname"></td>
-      ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}"></td>`).join('')}</tr>`;
+      <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
+      ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
   $('#grid').innerHTML = head + current.tasters.map(row).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(row).join('');
 }
 $('#addRow').onclick = () => { const r = document.createElement('tbody');
