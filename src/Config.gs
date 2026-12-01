@@ -55,7 +55,7 @@ const SHEETS = {
   Organizers:    ['email', 'chapterId', 'name', 'active', 'requestedAt', 'approvedAt', 'note'],
   Sessions:      ['token', 'email', 'expires'],
   Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId'],
-  Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt'],
+  Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines'],
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
   Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId'],

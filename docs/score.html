@@ -31,11 +31,16 @@
   <section id="score" data-view hidden>
     <h2>Your scores</h2>
     <p class="muted" id="scale"></p>
+    <div class="card now-card" id="nowCard" hidden>Now scoring <b class="wine-id" id="nowId"></b></div>
     <div class="card notice" id="closedNote" hidden>Scoring is closed — sit tight, the results are coming.</div>
     <div id="wineList"></div>
     <p class="range-error" id="rangeError" hidden></p>
-    <button id="saveBtn">Save my scores</button>
+    <div class="save-row">
+      <button id="saveBtn">Save my scores</button>
+      <span id="saveMsg" role="status"></span>
+    </div>
     <p class="muted">Scores are kept on this phone and re-sent automatically if the connection drops.</p>
+    <div id="revealedBox" hidden></div>
     <p class="muted">Not <span id="meName"></span>? <a class="link" href="#" id="switchTaster">Join as someone else</a></p>
   </section>
 
@@ -86,22 +91,27 @@ async function join(displayName) {
   try {
     msg('Joining…');
     const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName }));
-    Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax });
+    Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax, current: d.currentPosition || null });
     state.pending = state.pending || {};
     store.set(state);
     if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
     if (d.status === 'revealed') return loadResults();
     renderScores(); show('score'); msg('');
     applyStatus(d.status);
-    if (d.status === 'open' && Object.keys(state.pending).length) send();
+    checkStatus();   // picks up anything already revealed
+    if (d.status === 'open' && Object.keys(state.pending).length && (!state.current || currentWine() && state.pending[currentWine().id] !== undefined)) send();
   } catch (err) { show('join'); msg(err.message, true); }
 }
 
 function renderScores() {
   $('#meName').textContent = state.name || 'you';
   $('#scale').textContent = `Score each wine from ${state.min} to ${state.max}.`;
-  $('#wineList').innerHTML = state.wines.map(w => `
-    <div class="wine-score">
+  const cur = state.current;
+  $('#nowCard').hidden = !cur;
+  if (cur && currentWine()) $('#nowId').textContent = currentWine().id;
+  const visible = cur ? state.wines.filter(w => w.position <= cur) : state.wines;
+  $('#wineList').innerHTML = visible.map(w => `
+    <div class="wine-score${cur && w.position === cur ? ' current' : ''}">
       <div class="pos">${esc(w.id)}</div>
       <input type="number" inputmode="decimal" step="0.5" min="${state.min}" max="${state.max}"
              data-wine="${w.id}" value="${state.pending[w.id] ?? ''}">
@@ -118,8 +128,28 @@ function validate() {
   const bad = checkScoreInputs(document.querySelectorAll('#wineList [data-wine]'), state.min, state.max);
   $('#rangeError').hidden = !bad;
   $('#rangeError').textContent = `Scores must be between ${state.min} and ${state.max}. Fix the red box${bad > 1 ? 'es' : ''} to save.`;
-  if (lastStatus === 'open' || lastStatus === null) $('#saveBtn').disabled = !!bad;
+  updateSaveBtn();
   return bad;
+}
+
+/** Message next to the Save button (saved / revealed / errors). */
+function saveNote(text, isError, isReveal) {
+  const m = $('#saveMsg');
+  m.textContent = text || '';
+  m.className = isError ? 'error' : isReveal ? 'reveal' : '';
+}
+
+/** Save is greyed out when a score is out of range, or nothing on screen can still be scored
+ *  (e.g. the current wine was just revealed and the organizer hasn't moved on yet). */
+function updateSaveBtn() {
+  const bad = document.querySelectorAll('#wineList input.invalid').length;
+  const editable = [...document.querySelectorAll('#wineList input')].some(i => !i.disabled);
+  $('#saveBtn').disabled = !!bad || !editable;
+}
+
+/** The wine open for scoring in one-at-a-time mode (or null). */
+function currentWine() {
+  return state.current ? state.wines.find(w => w.position === state.current) || null : null;
 }
 
 function collect() {
@@ -130,15 +160,17 @@ function collect() {
 }
 
 async function send() {
-  if (!Object.keys(state.pending).length) return msg('Enter at least one score', true);
+  if (!Object.keys(state.pending).length) return saveNote('Enter at least one score', true);
+  const cw = currentWine();
+  if (cw && state.pending[cw.id] === undefined) return saveNote('Enter your score for ' + cw.id, true);
   try {
-    msg('Saving…');
+    saveNote('Saving…');
     const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending }));
-    msg(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
+    saveNote(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
   } catch (err) {
-    if (/closed/i.test(err.message)) { applyStatus('closed'); return msg(''); }
-    if (!err.network) return msg(err.message, true);   // retrying won't help
-    msg('No connection — your scores are kept on this phone and will be sent in 20 seconds.', true);
+    if (/closed/i.test(err.message)) { applyStatus('closed'); return saveNote(''); }
+    if (!err.network) return saveNote(err.message, true);   // retrying won't help
+    saveNote('No connection — your scores are kept on this phone and will be sent in 20 seconds.', true);
     clearTimeout(send.retry);
     send.retry = setTimeout(send, 20000);
   }
@@ -150,42 +182,78 @@ let lastStatus = null;
 function applyStatus(status) {
   lastStatus = status;
   const closed = status !== 'open';
-  document.querySelectorAll('#wineList input').forEach(i => i.disabled = closed);
+  const cw = currentWine();
+  const shown = state.revealed || [];
+  document.querySelectorAll('#wineList input').forEach(i =>
+    i.disabled = closed || (cw && i.dataset.wine !== cw.id) || shown.includes(i.dataset.wine));
   $('#saveBtn').hidden = closed;
+  updateSaveBtn();
   $('#closedNote').hidden = !closed;
   $('#closedNote').textContent = status === 'setup'
     ? 'Scoring hasn\'t opened yet — your organizer will open it shortly.'
     : 'Scoring is closed — sit tight, the results are coming.';
 }
 
-setInterval(async () => {
-  if (!state.tasterId || document.hidden) return;
+setInterval(() => { if (!document.hidden) checkStatus(); }, 15000);
+
+async function checkStatus() {
+  if (!state.tasterId) return;
   try {
     const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }), { quiet: true });
     if (d.status === 'revealed') { if (lastStatus !== 'revealed' || $('#results').hidden) renderResults(d); return; }
     if (!$('#results').hidden) { renderScores(); show('score'); }   // organizer reopened scoring after a reveal
+    const cur = d.currentPosition || null;
+    if (cur !== state.current) {
+      collect();
+      state.current = cur; store.set(state);
+      renderScores(); applyStatus(d.status);
+      const cw = currentWine();
+      saveNote(cw ? `Now scoring ${cw.id}` : 'You can now score all the wines.');
+      if (cw && navigator.vibrate) navigator.vibrate(200);
+      const box = cw && document.querySelector(`#wineList [data-wine="${CSS.escape(cw.id)}"]`);
+      if (box && d.status === 'open') box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     if (d.status !== lastStatus) {
       applyStatus(d.status);
       if (d.status === 'open') msg('Scoring is open again.');
     }
+    // Wine-by-wine reveal
+    const was = (state.revealed || []).join(','), now = (d.revealed || []).join(',');
+    if (was !== now) {
+      const fresh = (d.revealed || []).filter(id => !(state.revealed || []).includes(id));
+      state.revealed = d.revealed || []; store.set(state);
+      applyStatus(d.status);
+      if (fresh.length) { saveNote(fresh.join(', ') + ' revealed! See it below.', false, true); if (navigator.vibrate) navigator.vibrate(200); }
+    }
+    renderRevealed(d);
   } catch {}
-}, 15000);
+}
 
 async function loadResults() {
   const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }));
   renderResults(d);
 }
 
-function renderResults(d) {
+/** Results table for the wines in d.chapter.wines (all, or only those revealed so far). */
+function resultsTable(d) {
   const nat = Object.fromEntries((d.national || []).map(n => [n.id, n]));
   const rows = d.chapter.wines.map(w => `
-    <tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${w.name || ''}<br><span class="muted">${w.producer || ''} ${w.vintage || ''}</span></td>
+    <tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}<br><span class="muted">${esc(w.producer || '')} ${esc(w.vintage || '')}</span></td>
     <td>${d.mine[w.id] ?? '–'}</td><td>${w.mean ?? '–'}</td><td>${w.rank ?? '–'}</td><td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('');
-  $('#resultsBody').innerHTML = `
-    <table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>
-    <p class="muted">${d.chapter.tasterCount} tasters in your chapter.</p>`;
+  return `<table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>`;
+}
+
+function renderResults(d) {
+  $('#resultsBody').innerHTML = resultsTable(d) + `<p class="muted">${d.chapter.tasterCount} tasters in your chapter.</p>`;
   lastStatus = 'revealed';
   show('results'); msg('');
+}
+
+/** Wines the organizer has revealed one by one, shown under the score boxes. */
+function renderRevealed(d) {
+  const any = d.chapter && d.chapter.wines.length;
+  $('#revealedBox').hidden = !any;
+  $('#revealedBox').innerHTML = any ? '<h3>Revealed so far</h3>' + resultsTable(d) : '';
 }
 </script>
 </body>

@@ -59,6 +59,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Wines
 - `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, tick the wines they pour, and pour in the standard order NTPA → NTPL by default; the organizer can untick wines and reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
 
+## Pacing and counts
+- Default: tasters can score all wines at once. **Score one wine at a time** (organizer status card) sets `Events.currentPosition` = 1; **Proceed to next wine ▶** / **◀ Back** move it; **All wines at once** clears it. Phones show earlier wines locked, the current one open, later ones hidden; `submitScores` accepts only the current wine. The organizer grid (paper entry) is never restricted.
+- Wine-by-wine reveal: in one-at-a-time mode the organizer presses **Reveal this wine** (the current wine only) before **Proceed to next wine**; Results table shows ✓ Revealed with **Hide** as undo. Stored in `Events.revealedWines` (comma list, reveal order). Phones get only revealed wines' names/stats (`getResults`), show them under "Revealed so far", and lock those wines; `submitScores` drops revealed wines. **Reveal all scores** (status `revealed`) reveals everything.
+- Organizer grid has a "Scored" count row per wine and "N taster(s) joined"; all live-updating every 10 s while open.
+
 ## Master slide deck convention
 - Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: NTPA`).
 - Slides to include in every kit (title, instructions) have `ALWAYS` in their notes.

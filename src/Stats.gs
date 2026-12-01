@@ -65,12 +65,19 @@ function getResults(p, ctx) {
   const ev = ctx.taster.event;
   const mine = findRows_('Scores', s => s.eventId === ev.eventId && s.tasterId === p.tasterId)
     .reduce((o, s) => (o[s.nationalWineId] = s.score, o), {});
-  if (ev.status !== CONFIG.STATUS.REVEALED) return { status: ev.status, mine };
+  const all = ev.status === CONFIG.STATUS.REVEALED;
+  const revealed = all ? null : revealedIds_(ev);
+  const base = { status: ev.status, currentPosition: currentPos_(ev), mine, revealed: revealed || [] };
+  if (!all && !revealed.length) return base;
 
-  const chapter = chapterStats_(ev.eventId);
-  const ids = new Set(chapter.wines.map(w => w.id));
-  return { status: ev.status, mine, chapter,
-           national: nationalStats_().filter(w => ids.has(w.id)) };
+  // Only revealed wines' names and stats leave the server.
+  const full = chapterStats_(ev.eventId);
+  const wines = all ? full.wines
+    : revealed.map(id => full.wines.find(w => w.id === id)).filter(Boolean);   // in reveal order
+  const ids = new Set(wines.map(w => w.id));
+  return Object.assign(base, { revealed: wines.map(w => w.id),
+    chapter: { wines, tasterCount: full.tasterCount },
+    national: nationalStats_().filter(w => ids.has(w.id)) });
 }
 
 /** Organizer view: always available (organizer controls the reveal). */
@@ -78,6 +85,6 @@ function getPresenter(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   const chapter = chapterStats_(ev.eventId);
   const ids = new Set(chapter.wines.map(w => w.id));
-  return { status: ev.status, chapter, national: nationalStats_().filter(w => ids.has(w.id)),
+  return { status: ev.status, revealed: revealedIds_(ev), chapter, national: nationalStats_().filter(w => ids.has(w.id)),
            slides: slideImagesFor_(ev.eventId) };
 }

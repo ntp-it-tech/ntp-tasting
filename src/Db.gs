@@ -67,7 +67,11 @@ function appendRows_(name, objects) {
 function updateCell_(name, rowObj, field, value) {
   const col = SHEETS[name].indexOf(field) + 1;
   if (col < 1) throw new Error('Unknown field ' + field);
-  sheet_(name).getRange(rowObj._row, col).setValue(value);
+  const sh = sheet_(name);
+  // A column added in Config.gs but not yet in the sheet would be written blind and read back as missing.
+  if (sh.getRange(1, col).getValue() !== field)
+    throw new AppError(`The ${name} tab has no "${field}" column yet. Run setupMasterSheets in the Apps Script editor.`);
+  sh.getRange(rowObj._row, col).setValue(value);
 }
 
 /** Update several fields of an existing row in one write (row object from readTable_). */

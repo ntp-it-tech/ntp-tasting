@@ -27,7 +27,10 @@ async function api(action, params = {}, opts = {}) {
   }
 }
 
-/** Busy feedback: a fixed banner plus the button that started the work, disabled until all calls finish. */
+/** Busy feedback: a fixed banner plus the button that started the work, blocked until all calls finish.
+ *  It never touches `disabled`, and only restores the label if the page didn't change it meanwhile,
+ *  so a page can grey out or relabel a button as the result of the call (e.g. "✓ NTPA revealed"). */
+const BUSY_LABEL = '<span class="spinner"></span> Please wait…';
 const Busy = {
   pending: 0, buttons: new Set(), lastClicked: null,
   start() {
@@ -36,8 +39,8 @@ const Busy = {
     if (b && !this.buttons.has(b)) {
       this.buttons.add(b);
       b.dataset.label = b.innerHTML;
-      b.disabled = true; b.classList.add('busy');
-      b.innerHTML = '<span class="spinner"></span> Please wait…';
+      b.classList.add('busy'); b.setAttribute('aria-busy', 'true');
+      b.innerHTML = BUSY_LABEL;
     }
     this.banner().hidden = false;
   },
@@ -46,7 +49,10 @@ const Busy = {
     // Wait a moment: handlers often chain a second call right after the first (save → reload).
     setTimeout(() => {
       if (this.pending) return;
-      this.buttons.forEach(b => { b.disabled = false; b.classList.remove('busy'); b.innerHTML = b.dataset.label; });
+      this.buttons.forEach(b => {
+        if (b.innerHTML === BUSY_LABEL) b.innerHTML = b.dataset.label;   // page didn't relabel it
+        b.classList.remove('busy'); b.removeAttribute('aria-busy');
+      });
       this.buttons.clear();
       this.banner().hidden = true;
     }, 150);

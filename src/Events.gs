@@ -59,6 +59,44 @@ function setStatus(p, ctx) {
   return { status: p.status };
 }
 
+/**
+ * One wine at a time. p.position = 1, 2, 3 … opens only that wine for phone scoring;
+ * p.position = '' (or 0) goes back to all wines at once.
+ */
+function setCurrentWine(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const count = findRows_('EventWines', r => r.eventId === ev.eventId).length;
+  const pos = Number(p.position) || '';
+  if (pos !== '' && (pos < 1 || pos > count)) throw new AppError('No wine at that position');
+  withLock_(() => updateCell_('Events', ev, 'currentPosition', pos));
+  return { currentPosition: pos };
+}
+
+/**
+ * Reveal one wine's results to tasters (p.wineId, p.revealed = true/false), in any order.
+ * Status "revealed" still reveals everything at once.
+ */
+function setRevealed(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ids = eventWines_(ev.eventId).map(w => w.id);
+  if (!ids.includes(p.wineId)) throw new AppError('That wine is not in this tasting');
+  let list = revealedIds_(ev).filter(id => id !== p.wineId);
+  if (p.revealed !== false) list.push(p.wineId);          // keep reveal order
+  withLock_(() => updateCell_('Events', ev, 'revealedWines', list.join(',')));
+  return { revealed: list };
+}
+
+/** Wine IDs revealed so far, in the order they were revealed. */
+function revealedIds_(ev) {
+  return String(ev.revealedWines || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+
+/** Current wine position (number) in one-at-a-time mode, or null when all wines are open. */
+function currentPos_(ev) {
+  const n = Number(ev.currentPosition);
+  return n >= 1 ? n : null;
+}
+
 /** Issue a new join token + PIN (kills a link that got passed around). */
 function newJoinLink(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
@@ -90,7 +128,7 @@ function getEventAdmin(p, ctx) {
     .forEach(s => (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score);
   return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
-           scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
+           scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
                       .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, scores: scores[t.tasterId] || {} })) };
 }
@@ -112,7 +150,7 @@ function joinEvent(p, ctx) {
     }]));
   }
   return {
-    tasterId, status: ev.status, chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
+    tasterId, status: ev.status, currentPosition: currentPos_(ev), chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
     wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
     scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
   };

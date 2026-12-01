@@ -76,24 +76,42 @@
     <button class="secondary" id="back">← All tastings</button>
     <h2 id="evTitle"></h2>
     <div class="card">
-      <strong>Status:</strong> <span id="evStatus" class="status"></span><br>
-      <button class="secondary" data-status="open">Open scoring</button>
-      <button class="secondary" data-status="closed">Close scoring</button>
-      <button class="secondary" data-status="revealed">Reveal results</button>
+      <strong>1. Wines</strong> <span class="muted">(standard order NTPA → NTPL · untick wines you aren't pouring, use ↑ ↓ to change the order)</span>
+      <div id="wineChoices" class="checklist"></div>
+      <div id="wineOrder"></div>
+      <p class="range-error" id="winesHint" hidden></p>
+      <button id="saveWines">Save wines</button>
     </div>
 
     <div class="card">
-      <strong>Tasting link for members</strong> — PIN <strong id="evPin"></strong>
+      <strong>2. Tasting link for members</strong> — PIN <strong id="evPin"></strong>
       <input id="evLink" readonly onclick="this.select()">
       <button class="secondary" id="copyLink">Copy link</button>
       <button class="secondary" id="newLink">New link + PIN</button>
     </div>
 
     <div class="card">
-      <strong>Wines</strong> <span class="muted">(standard order NTPA → NTPL · untick wines you aren't pouring, use ↑ ↓ to change the order)</span>
-      <div id="wineChoices" class="checklist"></div>
-      <div id="wineOrder"></div>
-      <button id="saveWines">Save wines</button>
+      <strong>3. Scoring</strong> — status: <span id="evStatus" class="status"></span><br>
+      <p class="hint" id="noWinesHint" hidden>Save the wines in step 1 first. Then you can open scoring.</p>
+      <button class="secondary" data-status="open">Open scoring</button>
+      <button class="secondary" data-status="closed">Close scoring</button>
+      <button class="secondary" data-status="revealed">Reveal all scores</button>
+
+      <div id="paceBox" style="margin-top:14px">
+        <div id="paceAll">
+          <span class="muted">Tasters can score all wines at once.</span><br>
+          <button class="secondary" id="paceOne">Score one wine at a time</button>
+          <p class="hint" id="paceHint" hidden></p>
+        </div>
+        <div id="paceOneBox" hidden>
+          <div class="now-scoring">Now scoring: <b class="wine-id" id="curId"></b> <span class="muted" id="curOf"></span></div>
+          <div id="curCount" class="muted"></div>
+          <button class="secondary" id="curBack">◀ Back</button>
+          <button id="curReveal">Reveal this wine</button>
+          <button id="curNext">Proceed to next wine ▶</button>
+          <button class="secondary" id="paceAllBtn">All wines at once</button>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -112,6 +130,7 @@
 
     <div class="card">
       <strong>Results</strong> <button class="secondary" id="refresh">Refresh</button>
+      <div class="muted">Scoring one wine at a time? Use <b>Reveal this wine</b> above after each wine. Tasters see it within 15 seconds; revealed wines can't be re-scored.</div>
       <div id="stats"></div>
     </div>
   </section>
@@ -317,14 +336,16 @@ async function openEvent(eventId) {
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
     $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
+    if (current.wines.length) loadStats(true);
     show('event');
     msg(fresh && order.length ? 'Wines start in order NTPA → NTPL. Untick or reorder if needed, then press Save wines.' : '');
   } catch (e) { msg(e.message, true); }
 }
 
 document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => {
+  if (b.dataset.status === 'revealed' && !confirm('Reveal all scores to tasters now?')) return;
   try { const d = await orgApi('setStatus', { eventId: current.eventId, status: b.dataset.status });
-        current.status = d.status; renderStatus(); renderCount(); msg('Status: ' + d.status); }
+        current.status = d.status; renderStatus(); renderCount(); loadStats(true); msg('Status: ' + d.status); }
   catch (e) { msg(e.message, true); }
 });
 $('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
@@ -338,11 +359,72 @@ $('#newLink').onclick = async () => {
 const STATUS_LABEL = { setup: 'Setting up', open: 'Open — tasters can score', closed: 'Closed — no more scoring', revealed: 'Results revealed' };
 /** Status badge (green open, red closed) and highlight the button for the current status. */
 function renderStatus() {
+  renderPace();
   const s = current.status;
   $('#evStatus').textContent = STATUS_LABEL[s] || s;
   $('#evStatus').className = 'status status-' + s;
   document.querySelectorAll('[data-status]').forEach(b => b.classList.toggle('current', b.dataset.status === s));
 }
+
+// ---------- Saved vs. unsaved wines ----------
+/** Have the ticked wines and their order been saved? (current.wines = what the server has) */
+function winesSaved() {
+  return current.wines.map(w => w.id).join(',') === order.join(',');
+}
+/** Explain greyed-out buttons: nothing works until the wine order is saved. */
+function updateWineHints() {
+  const saved = winesSaved(), none = !current.wines.length;
+  $('#winesHint').hidden = saved;
+  $('#winesHint').textContent = none ? 'Not saved yet — press Save wines. Tasters can\'t score until you do.'
+                                     : 'You changed the wines or their order — press Save wines to keep it.';
+  $('#noWinesHint').hidden = !none;
+  document.querySelector('[data-status="open"]').disabled = none;
+  $('#paceOne').disabled = none || !saved;
+  $('#paceHint').hidden = !$('#paceOne').disabled;
+  $('#paceHint').textContent = none ? 'Save the wines in step 1 first — then you can score one wine at a time.'
+                                    : 'Save the wine order in step 1 first — one-at-a-time follows the saved order.';
+}
+
+// ---------- One wine at a time ----------
+function renderPace() {
+  const cur = current.currentPosition, w = current.wines;
+  $('#paceAll').hidden = !!cur;
+  $('#paceOneBox').hidden = !cur;
+  updateWineHints();
+  if (!cur) return;
+  const wine = w[cur - 1] || {};
+  $('#curId').textContent = wine.id || '?';
+  $('#curOf').textContent = `(${cur} of ${w.length})`;
+  const scored = current.tasters.filter(t => t.scores[wine.id] !== undefined).length;
+  $('#curCount').textContent = `${scored} of ${current.tasters.length} taster(s) have scored ${wine.id || 'it'}.`;
+  const shown = current.status === 'revealed' || (current.revealed || []).includes(wine.id);
+  $('#curReveal').disabled = shown;
+  $('#curReveal').textContent = shown ? `✓ ${wine.id} revealed` : `Reveal this wine (${wine.id})`;
+  $('#curBack').disabled = cur <= 1;
+  $('#curNext').disabled = cur >= w.length;
+  $('#curNext').textContent = cur >= w.length ? 'Last wine' : `Proceed to next wine (${w[cur].id}) ▶`;
+}
+async function setPace(position) {
+  try {
+    const d = await orgApi('setCurrentWine', { eventId: current.eventId, position });
+    current.currentPosition = d.currentPosition || null;
+    renderPace();
+    msg(current.currentPosition ? `Tasters can now score ${current.wines[current.currentPosition - 1].id} only.` : 'Tasters can score all wines.');
+  } catch (e) { msg(e.message, true); }
+}
+$('#paceOne').onclick = () => setPace(1);
+$('#curNext').onclick = () => setPace(current.currentPosition + 1);
+$('#curBack').onclick = () => setPace(current.currentPosition - 1);
+$('#paceAllBtn').onclick = () => setPace('');
+$('#curReveal').onclick = async () => {
+  const wine = current.wines[current.currentPosition - 1];
+  if (!wine || !confirm(`Reveal ${wine.id} to tasters now? Its scores will be locked.`)) return;
+  try {
+    const d = await orgApi('setRevealed', { eventId: current.eventId, wineId: wine.id, revealed: true });
+    current.revealed = d.revealed; renderPace(); loadStats(true);
+    msg(`${wine.id} revealed — tasters will see it within 15 seconds.`);
+  } catch (e) { msg(e.message, true); }
+};
 
 // ---------- Wines ----------
 function wineLabel(w) {
@@ -363,6 +445,7 @@ function renderWineChoices() {
   $('#wineChoices').innerHTML = '<p class="muted" style="margin:10px 0 4px">All wines</p>' +
     allWines.slice().sort((x, y) => String(x.id).localeCompare(String(y.id))).map(w =>
       `<label><input type="checkbox" data-id="${esc(w.id)}" ${order.includes(w.id) ? 'checked' : ''}> ${wineLabel(w)}</label>`).join('');
+  if (current) updateWineHints();
   document.querySelectorAll('#wineChoices input').forEach(cb => cb.onchange = () => {
     order = cb.checked ? order.concat(cb.dataset.id) : order.filter(id => id !== cb.dataset.id);
     renderWineChoices();
@@ -377,7 +460,7 @@ $('#wineOrder').addEventListener('click', e => {
     [order[i], order[j]] = [order[j], order[i]];
   }
   renderWineChoices();
-  msg('Order changed — press Save wines to keep it.');
+  msg('');
 });
 $('#saveWines').onclick = async () => {
   try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved'); }
@@ -398,7 +481,8 @@ $('#kit').onclick = async () => {
 // ---------- Score grid ----------
 function renderGrid(extraRows = 0) {
   const w = current.wines;
-  const head = `<tr><th>Taster</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>`;
+  const head = `<tr><th>Taster</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>
+    <tr class="count-row"><td>Scored</td>${w.map(x => `<td data-count="${esc(x.id)}"></td>`).join('')}</tr>`;
   const row = t => `<tr data-taster="${t ? t.tasterId : ''}">
       <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
       ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
@@ -412,7 +496,12 @@ function renderGrid(extraRows = 0) {
 function renderCount() {
   const n = current.wines.length, t = current.tasters;
   const all = t.filter(x => n && Object.keys(x.scores).length >= n).length;
-  $('#scoredCount').textContent = t.length ? `${all} of ${t.length} taster(s) have scored all ${n} wines.` : 'No tasters yet.';
+  $('#scoredCount').textContent = t.length ? `${t.length} taster(s) joined · ${all} have scored all ${n} wines.` : 'No tasters yet.';
+  current.wines.forEach(w => {
+    const cell = document.querySelector(`#grid [data-count="${CSS.escape(w.id)}"]`);
+    if (cell) cell.textContent = t.filter(x => x.scores[w.id] !== undefined).length;
+  });
+  if (current.currentPosition) renderPace();
   $('#liveNote').textContent = current.status !== 'open' ? ''
     : gridDirty ? 'Live updates paused while you edit — press Save scores to resume.'
     : 'Updates by itself every 10 seconds.';
@@ -438,6 +527,8 @@ setInterval(async () => {
     const d = await orgApi('getEventAdmin', { eventId: id }, { quiet: true });
     if (!current || current.eventId !== id) return;          // organizer moved on meanwhile
     current.tasters = d.tasters;
+    current.currentPosition = d.currentPosition;
+    current.revealed = d.revealed;
     const typing = $('#grid').contains(document.activeElement);
     if (gridDirty || typing) renderCount(); else renderGrid();
     if ($('#stats').innerHTML) loadStats(true);
@@ -460,14 +551,29 @@ $('#saveGrid').onclick = async () => {
 
 // ---------- Results ----------
 $('#refresh').onclick = () => loadStats(false);
+$('#stats').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-hide]');
+  if (!b) return;
+  const wineId = b.dataset.hide, revealed = false;
+  try {
+    const d = await orgApi('setRevealed', { eventId: current.eventId, wineId, revealed });
+    current.revealed = d.revealed; renderPace();
+    await loadStats(true);
+    msg(revealed ? `${wineId} revealed — tasters will see it within 15 seconds.` : `${wineId} hidden again.`);
+  } catch (err) { msg(err.message, true); }
+});
 async function loadStats(quiet) {
   try {
     const d = await orgApi('getPresenter', { eventId: current.eventId }, { quiet });
     const nat = Object.fromEntries(d.national.map(n => [n.id, n]));
-    $('#stats').innerHTML = `<table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th></tr>
-      ${d.chapter.wines.map(w => `<tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td>${w.n}</td>
+    const all = d.status === 'revealed', shown = new Set(d.revealed || []);
+    const revealCell = w => all ? '<span class="revealed">✓ Revealed</span>'
+      : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
+      : '<span class="muted">Hidden</span>';
+    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th><th>Tasters</th></tr>
+      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td>${w.n}</td>
       <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
-      <td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('')}</table>`;
+      <td>${nat[w.id] ? nat[w.id].mean : '–'}</td><td>${revealCell(w)}</td></tr>`).join('')}</table></div>`;
   } catch (e) { if (!quiet) msg(e.message, true); }
 }
 

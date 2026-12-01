@@ -14,7 +14,18 @@ function submitScores(p, ctx) {
   if (ev.status !== CONFIG.STATUS.OPEN) throw new AppError('Scoring is closed');
   const taster = findOne_('Tasters', t => t.eventId === ev.eventId && t.tasterId === p.tasterId);
   if (!taster) throw new AppError('Please re-join the tasting');
-  return saveScores_(ev.eventId, [{ tasterId: p.tasterId, scores: p.scores || {} }], 'phone');
+  let scores = Object.assign({}, p.scores || {});
+  // Revealed wines are locked: nobody changes a score after seeing the answer.
+  const revealed = revealedIds_(ev);
+  revealed.forEach(id => delete scores[id]);
+  if (!Object.keys(scores).length) throw new AppError('Those wines have been revealed — their scores are locked');
+  const cur = currentPos_(ev);
+  if (cur) {   // one wine at a time: only the current wine can be scored from a phone
+    const w = eventWines_(ev.eventId).find(x => x.position === cur);
+    if (!w || scores[w.id] === undefined) throw new AppError('Enter your score for ' + (w ? w.id : 'this wine'));
+    scores = { [w.id]: scores[w.id] };
+  }
+  return saveScores_(ev.eventId, [{ tasterId: p.tasterId, scores }], 'phone');
 }
 
 /**
