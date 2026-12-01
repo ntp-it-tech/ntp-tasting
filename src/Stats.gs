@@ -20,16 +20,22 @@ function chapterStats_(eventId) {
   const hit = cache.get('chap:' + eventId);
   if (hit) return JSON.parse(hit);
 
+  // Certified Wine Judges are kept out of the main averages and summarized separately.
+  const judges = new Set(findRows_('Tasters', t => t.eventId === eventId && isTrue_(t.isJudge)).map(t => t.tasterId));
   const scores = findRows_('Scores', s => s.eventId === eventId);
   const wines = eventWines_(eventId).map(w => {
-    const st = summarize_(scores.filter(s => s.nationalWineId === w.id).map(s => Number(s.score)));
-    return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st);
+    const forWine = scores.filter(s => s.nationalWineId === w.id);
+    const st = summarize_(forWine.filter(s => !judges.has(s.tasterId)).map(s => Number(s.score)));
+    const judge = summarize_(forWine.filter(s => judges.has(s.tasterId)).map(s => Number(s.score)));
+    return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st, { judge });
   });
   // Rank by mean, highest first
   wines.slice().filter(w => w.mean !== null).sort((a, b) => b.mean - a.mean)
     .forEach((w, i) => w.rank = i + 1);
 
-  const result = { wines, tasterCount: new Set(scores.map(s => s.tasterId)).size };
+  const scored = new Set(scores.map(s => s.tasterId));
+  const judgeCount = [...scored].filter(id => judges.has(id)).length;
+  const result = { wines, tasterCount: scored.size - judgeCount, judgeCount };
   cache.put('chap:' + eventId, JSON.stringify(result), CONFIG.CHAPTER_STATS_CACHE_SECONDS);
   return result;
 }
@@ -40,6 +46,7 @@ function nationalStats_() {
   if (hit) return JSON.parse(hit);
   const rows = readTable_('NationalStats').map(r => ({
     id: r.nationalWineId, n: r.n, mean: r.mean, median: r.median, stdev: r.stdev,
+    judgeN: r.judgeN === '' ? 0 : r.judgeN, judgeMean: r.judgeMean === '' ? null : r.judgeMean,
   }));
   cache.put('national', JSON.stringify(rows), CONFIG.NATIONAL_STATS_CACHE_SECONDS);
   return rows;
@@ -47,12 +54,17 @@ function nationalStats_() {
 
 /** Time-trigger target: rebuild the NationalStats sheet from all Scores. */
 function recomputeNationalStats() {
-  const byWine = {};
-  readTable_('Scores').forEach(s => (byWine[s.nationalWineId] = byWine[s.nationalWineId] || []).push(Number(s.score)));
+  const judges = new Set(readTable_('Tasters').filter(t => isTrue_(t.isJudge)).map(t => t.eventId + '|' + t.tasterId));
+  const byWine = {}, judgeByWine = {};
+  readTable_('Scores').forEach(s => {
+    const bucket = judges.has(s.eventId + '|' + s.tasterId) ? judgeByWine : byWine;
+    (bucket[s.nationalWineId] = bucket[s.nationalWineId] || []).push(Number(s.score));
+  });
   const now = new Date();
-  const rows = Object.keys(byWine).sort().map(id => {
-    const st = summarize_(byWine[id]);
-    return [id, st.n, st.mean, st.median, st.stdev, now];
+  const ids = [...new Set(Object.keys(byWine).concat(Object.keys(judgeByWine)))].sort();
+  const rows = ids.map(id => {
+    const st = summarize_(byWine[id] || []), j = summarize_(judgeByWine[id] || []);
+    return [id, st.n, st.mean ?? '', st.median ?? '', st.stdev ?? '', now, j.n, j.mean ?? ''];
   });
   const sh = sheet_('NationalStats');
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SHEETS.NationalStats.length).clearContent();

@@ -24,6 +24,7 @@
       <label for="pin">Event PIN (announced by your organizer)</label>
       <input id="pin" inputmode="numeric" maxlength="6">
     </div>
+    <label class="check-line"><input type="checkbox" id="isJudge"> I am an AWS Certified Wine Judge</label>
     <button id="joinBtn">Join</button>
   </section>
 
@@ -73,7 +74,10 @@ else if (state.tasterId) {             // returning on the same phone
 }
 else show('join');
 
-$('#joinBtn').onclick = () => { state.pin = $('#pin').value.trim(); state.name = $('#name').value.trim(); join(state.name); };
+$('#joinBtn').onclick = () => {
+  state.pin = $('#pin').value.trim(); state.name = $('#name').value.trim(); state.isJudge = $('#isJudge').checked;
+  join(state.name);
+};
 
 // Sharing a phone: forget this taster on this device (their saved scores stay on the server).
 $('#switchTaster').onclick = e => {
@@ -82,7 +86,7 @@ $('#switchTaster').onclick = e => {
   clearTimeout(send.retry);
   const pin = state.pin;
   state = { pin }; store.set(state);
-  $('#name').value = ''; $('#pin').value = pin || '';
+  $('#name').value = ''; $('#pin').value = pin || ''; $('#isJudge').checked = false;
   show('join'); msg('');
 };
 $('#saveBtn').onclick = () => { if (validate()) return; collect(); send(); };
@@ -90,7 +94,7 @@ $('#saveBtn').onclick = () => { if (validate()) return; collect(); send(); };
 async function join(displayName) {
   try {
     msg('Joining…');
-    const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName }));
+    const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName, isJudge: state.isJudge === true }));
     Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax, current: d.currentPosition || null });
     state.pending = state.pending || {};
     store.set(state);
@@ -237,14 +241,24 @@ async function loadResults() {
 /** Results table for the wines in d.chapter.wines (all, or only those revealed so far). */
 function resultsTable(d) {
   const nat = Object.fromEntries((d.national || []).map(n => [n.id, n]));
-  const rows = d.chapter.wines.map(w => `
-    <tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}<br><span class="muted">${esc(w.producer || '')} ${esc(w.vintage || '')}</span></td>
-    <td>${d.mine[w.id] ?? '–'}</td><td>${w.mean ?? '–'}</td><td>${w.rank ?? '–'}</td><td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('');
-  return `<table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>`;
+  const val = v => (v === null || v === undefined || v === '') ? '–' : v;
+  const rows = d.chapter.wines.map(w => {
+    const n = nat[w.id] || {};
+    return `<tr><td><b class="wine-id">${esc(w.id)}</b></td>
+      <td style="text-align:left">${esc(w.name || '')}<br><span class="muted">${esc(w.producer || '')} ${esc(w.vintage || '')}</span></td>
+      <td class="num">${val(d.mine[w.id])}</td><td class="num">${val(w.rank)}</td>
+      <td class="num">${val(w.mean)}</td><td class="num judge-col">${val(w.judge && w.judge.mean)}</td>
+      <td class="num">${val(n.mean)}</td><td class="num judge-col">${val(n.judgeMean)}</td></tr>`;
+  }).join('');
+  return `<div style="overflow-x:auto"><table class="results"><tr><th></th><th>Wine</th><th class="num">You</th><th class="num">Rank</th>
+      <th class="num">Chapter<br>avg</th><th class="num judge-col">Wine Judge<br>avg</th>
+      <th class="num">National<br>avg</th><th class="num judge-col">Wine Judge<br>national avg</th></tr>${rows}</table></div>
+    <p class="muted">Rank and the chapter and national averages are for tasters. Certified Wine Judges are in the shaded columns.</p>`;
 }
 
 function renderResults(d) {
-  $('#resultsBody').innerHTML = resultsTable(d) + `<p class="muted">${d.chapter.tasterCount} tasters in your chapter.</p>`;
+  $('#resultsBody').innerHTML = resultsTable(d) +
+    `<p class="muted">${d.chapter.tasterCount} taster(s)${d.chapter.judgeCount ? ` and ${d.chapter.judgeCount} judge(s)` : ''} in your chapter.</p>`;
   lastStatus = 'revealed';
   show('results'); msg('');
 }

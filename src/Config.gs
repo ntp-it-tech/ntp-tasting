@@ -58,13 +58,14 @@ const SHEETS = {
   Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines'],
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
-  Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId'],
+  Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId', 'isJudge'],
   Scores:        ['eventId', 'nationalWineId', 'tasterId', 'score', 'timestamp', 'source'],
-  NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated'],
+  NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated', 'judgeN', 'judgeMean'],
 };
 
 /** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */
 const CHECKBOX_COLUMNS = {
   Chapters:   ['active'],
   Organizers: ['active'],
+  Tasters:    ['isJudge'],
 };

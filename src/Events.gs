@@ -130,7 +130,8 @@ function getEventAdmin(p, ctx) {
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
-                      .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, scores: scores[t.tasterId] || {} })) };
+                      .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, isJudge: isTrue_(t.isJudge),
+                                   scores: scores[t.tasterId] || {} })) };
 }
 
 /** Taster joins: returns their tasterId and the wine list (no answers revealed). */
@@ -147,6 +148,7 @@ function joinEvent(p, ctx) {
     withLock_(() => appendRows_('Tasters', [{
       eventId: ev.eventId, tasterId, displayName: name,
       memberId: ctx.taster.member ? ctx.taster.member.memberId : '',
+      isJudge: p.isJudge === true,
     }]));
   }
   return {

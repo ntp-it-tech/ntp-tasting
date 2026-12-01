@@ -30,25 +30,30 @@ function submitScores(p, ctx) {
 
 /**
  * Organizer grid entry (paper score sheets, or live entry).
- * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', scores: { NTPA: 16, ... } }, ... ]
+ * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', isJudge?: true, scores: { NTPA: 16, ... } }, ... ]
  */
 function enterScores(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   const tasters = findRows_('Tasters', t => t.eventId === ev.eventId);
-  const newTasters = [];
+  const newTasters = [], judgeChanges = [];
   const rows = (p.rows || []).map(r => {
     let id = r.tasterId;
+    const known = id && tasters.find(t => t.tasterId === id);
+    if (known && typeof r.isJudge === 'boolean' && isTrue_(known.isJudge) !== r.isJudge) judgeChanges.push([known, r.isJudge]);
     if (!id || !tasters.some(t => t.tasterId === id)) {
       const name = String(r.displayName || '').trim().slice(0, 30);
       if (!name) return null;
       const match = tasters.find(t => t.displayName === name);
       id = match ? match.tasterId : 'T' + randomToken_(10);
-      if (!match) newTasters.push({ eventId: ev.eventId, tasterId: id, displayName: name, memberId: '' });
+      if (!match) newTasters.push({ eventId: ev.eventId, tasterId: id, displayName: name, memberId: '', isJudge: r.isJudge === true });
     }
     return { tasterId: id, scores: r.scores || {} };
   }).filter(Boolean);
 
-  withLock_(() => appendRows_('Tasters', newTasters));
+  withLock_(() => {
+    appendRows_('Tasters', newTasters);
+    judgeChanges.forEach(([t, v]) => updateCell_('Tasters', t, 'isJudge', v));
+  });
   return saveScores_(ev.eventId, rows, 'organizer:' + ctx.organizer.email);
 }
 

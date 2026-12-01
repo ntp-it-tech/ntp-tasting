@@ -64,6 +64,10 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Wine-by-wine reveal: in one-at-a-time mode the organizer presses **Reveal this wine** (the current wine only) before **Proceed to next wine**; Results table shows ✓ Revealed with **Hide** as undo. Stored in `Events.revealedWines` (comma list, reveal order). Phones get only revealed wines' names/stats (`getResults`), show them under "Revealed so far", and lock those wines; `submitScores` drops revealed wines. **Reveal all scores** (status `revealed`) reveals everything.
 - Organizer grid has a "Scored" count row per wine and "N taster(s) joined"; all live-updating every 10 s while open.
 
+## Certified Wine Judges
+- Tasters tick "I am an AWS Certified Wine Judge" when joining (`Tasters.isJudge`); organizers can set it per row in the grid (Judge column).
+- Chapter n/avg/median/SD/rank and the national avg are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.
+
 ## Master slide deck convention
 - Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: NTPA`).
 - Slides to include in every kit (title, instructions) have `ALWAYS` in their notes.

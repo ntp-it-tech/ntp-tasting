@@ -479,14 +479,19 @@ $('#kit').onclick = async () => {
 };
 
 // ---------- Score grid ----------
+/** One taster row: name, judge checkbox, a score box per wine. t = null for an empty row. */
+function gridRow(t) {
+  return `<tr data-taster="${t ? esc(t.tasterId) : ''}">
+      <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
+      <td class="judge-cell"><input type="checkbox" class="tjudge" title="AWS Certified Wine Judge" ${t && t.isJudge ? 'checked' : ''}></td>
+      ${current.wines.map(x => `<td><input type="number" step="0.5" data-wine="${esc(x.id)}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
+}
+
 function renderGrid(extraRows = 0) {
   const w = current.wines;
-  const head = `<tr><th>Taster</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>
-    <tr class="count-row"><td>Scored</td>${w.map(x => `<td data-count="${esc(x.id)}"></td>`).join('')}</tr>`;
-  const row = t => `<tr data-taster="${t ? t.tasterId : ''}">
-      <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
-      ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
-  $('#grid').innerHTML = head + current.tasters.map(row).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(row).join('');
+  const head = `<tr><th>Taster</th><th title="AWS Certified Wine Judge">Judge</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>
+    <tr class="count-row"><td>Scored</td><td></td>${w.map(x => `<td data-count="${esc(x.id)}"></td>`).join('')}</tr>`;
+  $('#grid').innerHTML = head + current.tasters.map(gridRow).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(gridRow).join('');
   gridDirty = false;
   renderCount();
   validateGrid();
@@ -535,14 +540,15 @@ setInterval(async () => {
   } catch {}
 }, 10000);
 $('#addRow').onclick = () => { const r = document.createElement('tbody');
-  r.innerHTML = `<tr data-taster=""><td><input class="tname"></td>${current.wines.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}"></td>`).join('')}</tr>`;
+  r.innerHTML = gridRow(null);
   $('#grid').appendChild(r.firstElementChild); };
 $('#saveGrid').onclick = async () => {
   if (validateGrid()) return;
   const rows = [...document.querySelectorAll('#grid tr[data-taster]')].map(tr => {
     const scores = {};
     tr.querySelectorAll('[data-wine]').forEach(i => { if (i.value !== '') scores[i.dataset.wine] = Number(i.value); });
-    return { tasterId: tr.dataset.taster || undefined, displayName: tr.querySelector('.tname').value.trim(), scores };
+    return { tasterId: tr.dataset.taster || undefined, displayName: tr.querySelector('.tname').value.trim(),
+             isJudge: tr.querySelector('.tjudge').checked, scores };
   }).filter(r => Object.keys(r.scores).length);
   try { const d = await orgApi('enterScores', { eventId: current.eventId, rows }); msg(`Saved ${d.saved} score(s)`);
         await openEvent(current.eventId); }
@@ -570,10 +576,13 @@ async function loadStats(quiet) {
     const revealCell = w => all ? '<span class="revealed">✓ Revealed</span>'
       : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
       : '<span class="muted">Hidden</span>';
-    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th><th>Tasters</th></tr>
+    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th class="judge-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge SD</th><th>National avg</th><th class="judge-col">Wine Judge national avg</th><th>Tasters</th></tr>
       ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td>${w.n}</td>
       <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
-      <td>${nat[w.id] ? nat[w.id].mean : '–'}</td><td>${revealCell(w)}</td></tr>`).join('')}</table></div>`;
+      <td class="judge-col">${w.judge ? w.judge.n : 0}</td><td class="judge-col">${(w.judge && w.judge.mean) ?? '–'}</td><td class="judge-col">${w.judge && w.judge.n ? w.judge.stdev : '–'}</td>
+      <td>${nat[w.id] && nat[w.id].mean !== '' ? nat[w.id].mean : '–'}</td><td class="judge-col">${nat[w.id] && nat[w.id].judgeMean != null ? nat[w.id].judgeMean : '–'}</td>
+      <td>${revealCell(w)}</td></tr>`).join('')}</table></div>
+      <p class="muted">n, Avg, Median, SD and Rank are tasters only. Certified Wine Judges are in the shaded columns. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
   } catch (e) { if (!quiet) msg(e.message, true); }
 }
 

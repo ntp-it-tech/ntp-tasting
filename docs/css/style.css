@@ -53,6 +53,12 @@ tr.is-revealed td { background: #f2faf2; }
 #saveMsg { color: #2a7a2a; font-size: 15px; flex: 1; min-width: 180px; }
 #saveMsg.error { color: #b00020; }
 #saveMsg.reveal { color: var(--wine); font-weight: 700; font-size: 17px; }
+.check-line { display: flex; align-items: center; gap: 10px; font-weight: normal; margin: 14px 0 4px; }
+.check-line input { width: auto; transform: scale(1.3); }
+td.judge-cell input { width: auto; transform: scale(1.3); }
+.judge-col { background: #f5f0fa; }
+table.results th.num, table.results td.num { width: 1%; padding: 4px 5px; font-size: 14px; white-space: nowrap; }
+table.results th.num { font-size: 12px; line-height: 1.2; white-space: normal; min-width: 52px; }
 .notice { background: #fff3c4; border-color: #e8d48a; color: #5a4300; font-weight: 600; }
 .badge { display: inline-block; min-width: 1.4em; padding: 0 .45em; border-radius: 1em; background: #fff3c4; color: #5a4300; font-size: 14px; margin-left: 4px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 1em; font-size: 13px; border: 1px solid var(--line); }
