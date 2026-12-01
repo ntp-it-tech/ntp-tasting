@@ -102,7 +102,7 @@ function renderScores() {
   $('#scale').textContent = `Score each wine from ${state.min} to ${state.max}.`;
   $('#wineList').innerHTML = state.wines.map(w => `
     <div class="wine-score">
-      <div class="pos">${w.position}</div>
+      <div class="pos">${esc(w.id)}</div>
       <input type="number" inputmode="decimal" step="0.5" min="${state.min}" max="${state.max}"
              data-wine="${w.id}" value="${state.pending[w.id] ?? ''}">
     </div>`).join('');
@@ -179,7 +179,7 @@ async function loadResults() {
 function renderResults(d) {
   const nat = Object.fromEntries((d.national || []).map(n => [n.id, n]));
   const rows = d.chapter.wines.map(w => `
-    <tr><td>${w.position}</td><td style="text-align:left">${w.name || ''}<br><span class="muted">${w.producer || ''} ${w.vintage || ''}</span></td>
+    <tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${w.name || ''}<br><span class="muted">${w.producer || ''} ${w.vintage || ''}</span></td>
     <td>${d.mine[w.id] ?? '–'}</td><td>${w.mean ?? '–'}</td><td>${w.rank ?? '–'}</td><td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('');
   $('#resultsBody').innerHTML = `
     <table><tr><th></th><th>Wine</th><th>You</th><th>Chapter avg</th><th>Rank</th><th>National avg</th></tr>${rows}</table>

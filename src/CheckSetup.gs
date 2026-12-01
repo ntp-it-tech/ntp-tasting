@@ -190,3 +190,33 @@ function dupes_(arr) {
   arr.filter(v => v !== '' && v != null).forEach(v => seen.has(String(v)) ? d.add(String(v)) : seen.add(String(v)));
   return [...d];
 }
+
+/**
+ * Sign-in troubleshooter. Run from the editor, read the log.
+ * Checks the Organizers row for ADMIN_EMAIL (change `email` below to test someone else),
+ * then sends them a real test email.
+ */
+function checkSignIn() {
+  const email = String(CONFIG.ADMIN_EMAIL || '').trim().toLowerCase();   // ← or put another address here
+  const log = [];
+  log.push('Checking sign-in for: ' + email);
+  const rows = readTable_('Organizers').filter(o => String(o.email).trim().toLowerCase() === email);
+  if (!rows.length) log.push('❌ No Organizers row with this email.');
+  rows.forEach(o => {
+    log.push(`Row ${o._row}: email "${o.email}" chapterId "${o.chapterId}" active = ${JSON.stringify(o.active)} (${typeof o.active})`);
+    if (String(o.email) !== String(o.email).trim()) log.push('❌ The email cell has extra spaces — retype it.');
+    if (o.active !== true) log.push('❌ active is not TRUE — tick the checkbox. Without it no code is sent.');
+    if (!findOne_('Chapters', c => c.chapterId === o.chapterId)) log.push('❌ chapterId is not in the Chapters tab.');
+  });
+  if (rows.length > 1) log.push('⚠️ More than one row for this email — delete the extras.');
+  const cache = CacheService.getScriptCache();
+  log.push('Code requests this hour: ' + (cache.get('rl:' + email) || 0) + ' of ' + CONFIG.MAX_CODE_REQUESTS_PER_HOUR);
+  log.push('Email quota left today: ' + MailApp.getRemainingDailyQuota());
+  try {
+    sendMail_(email, 'Sign-in email test', 'If you can read this, the app can email you. Sent ' + new Date());
+    log.push('✅ Test email sent — subject "' + CONFIG.EMAIL_SUBJECT_PREFIX + 'Sign-in email test". Check inbox AND spam.');
+  } catch (e) {
+    log.push('❌ Sending failed: ' + e.message);
+  }
+  console.log(log.join('\n'));
+}

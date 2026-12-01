@@ -76,7 +76,7 @@
     <button class="secondary" id="back">← All tastings</button>
     <h2 id="evTitle"></h2>
     <div class="card">
-      <strong>Status:</strong> <span id="evStatus"></span><br>
+      <strong>Status:</strong> <span id="evStatus" class="status"></span><br>
       <button class="secondary" data-status="open">Open scoring</button>
       <button class="secondary" data-status="closed">Close scoring</button>
       <button class="secondary" data-status="revealed">Reveal results</button>
@@ -90,8 +90,9 @@
     </div>
 
     <div class="card">
-      <strong>Wines</strong> <span class="muted">(tick in tasting order — A, B, C…)</span>
+      <strong>Wines</strong> <span class="muted">(standard order NTPA → NTPL · untick wines you aren't pouring, use ↑ ↓ to change the order)</span>
       <div id="wineChoices" class="checklist"></div>
+      <div id="wineOrder"></div>
       <button id="saveWines">Save wines</button>
     </div>
 
@@ -308,19 +309,22 @@ async function openEvent(eventId) {
   try {
     current = await orgApi('getEventAdmin', { eventId });
     order = current.wines.map(w => w.id);
+    const fresh = !order.length;
+    if (fresh) order = allWines.map(w => w.id).sort();   // new tasting: NTPA → NTPL until the organizer changes it
     $('#evTitle').textContent = 'Tasting ' + String(current.date).slice(0, 10);
-    $('#evStatus').textContent = current.status;
+    renderStatus();
     $('#evPin').textContent = current.pin;
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
     $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
-    show('event'); msg('');
+    show('event');
+    msg(fresh && order.length ? 'Wines start in order NTPA → NTPL. Untick or reorder if needed, then press Save wines.' : '');
   } catch (e) { msg(e.message, true); }
 }
 
 document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => {
   try { const d = await orgApi('setStatus', { eventId: current.eventId, status: b.dataset.status });
-        $('#evStatus').textContent = current.status = d.status; renderCount(); msg('Status: ' + d.status); }
+        current.status = d.status; renderStatus(); renderCount(); msg('Status: ' + d.status); }
   catch (e) { msg(e.message, true); }
 });
 $('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
@@ -331,18 +335,50 @@ $('#newLink').onclick = async () => {
   catch (e) { msg(e.message, true); }
 };
 
+const STATUS_LABEL = { setup: 'Setting up', open: 'Open — tasters can score', closed: 'Closed — no more scoring', revealed: 'Results revealed' };
+/** Status badge (green open, red closed) and highlight the button for the current status. */
+function renderStatus() {
+  const s = current.status;
+  $('#evStatus').textContent = STATUS_LABEL[s] || s;
+  $('#evStatus').className = 'status status-' + s;
+  document.querySelectorAll('[data-status]').forEach(b => b.classList.toggle('current', b.dataset.status === s));
+}
+
 // ---------- Wines ----------
+function wineLabel(w) {
+  return `<b class="wine-id">${esc(w.id)}</b> ${esc(w.name)} <span class="muted">${esc(w.producer || '')} ${esc(w.vintage || '')}</span>`;
+}
+
 function renderWineChoices() {
-  $('#wineChoices').innerHTML = allWines.map(w => {
-    const i = order.indexOf(w.id);
-    return `<label><input type="checkbox" data-id="${w.id}" ${i >= 0 ? 'checked' : ''}>
-      <b>${i >= 0 ? String.fromCharCode(65 + i) : '&nbsp;&nbsp;'}</b> ${w.name} <span class="muted">${w.producer || ''} ${w.vintage || ''}</span></label>`;
-  }).join('');
+  const byId = Object.fromEntries(allWines.map(w => [w.id, w]));
+  // Tasting order (top = poured first) with up / down / remove
+  $('#wineOrder').innerHTML = order.length ? '<p class="muted" style="margin:14px 0 4px">Tasting order — top is poured first</p>' + order.map((id, i) => `
+    <div class="order-row">
+      <span class="grow">${byId[id] ? wineLabel(byId[id]) : esc(id)}</span>
+      <button class="secondary small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
+      <button class="secondary small" data-move="${i}" data-dir="1" ${i === order.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+      <button class="secondary small" data-remove="${i}" title="Remove">✕</button>
+    </div>`).join('') : '<p class="muted" style="margin-top:14px">Tasting order: tick wines above, then use ↑ ↓ to change the order.</p>';
+  // All wines, NTPA → NTPL
+  $('#wineChoices').innerHTML = '<p class="muted" style="margin:10px 0 4px">All wines</p>' +
+    allWines.slice().sort((x, y) => String(x.id).localeCompare(String(y.id))).map(w =>
+      `<label><input type="checkbox" data-id="${esc(w.id)}" ${order.includes(w.id) ? 'checked' : ''}> ${wineLabel(w)}</label>`).join('');
   document.querySelectorAll('#wineChoices input').forEach(cb => cb.onchange = () => {
     order = cb.checked ? order.concat(cb.dataset.id) : order.filter(id => id !== cb.dataset.id);
     renderWineChoices();
   });
 }
+$('#wineOrder').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.remove !== undefined) order.splice(Number(b.dataset.remove), 1);
+  else {
+    const i = Number(b.dataset.move), j = i + Number(b.dataset.dir);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  renderWineChoices();
+  msg('Order changed — press Save wines to keep it.');
+});
 $('#saveWines').onclick = async () => {
   try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved'); }
   catch (e) { msg(e.message, true); }
@@ -362,7 +398,7 @@ $('#kit').onclick = async () => {
 // ---------- Score grid ----------
 function renderGrid(extraRows = 0) {
   const w = current.wines;
-  const head = `<tr><th>Taster</th>${w.map(x => `<th>${x.position}</th>`).join('')}</tr>`;
+  const head = `<tr><th>Taster</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>`;
   const row = t => `<tr data-taster="${t ? t.tasterId : ''}">
       <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
       ${w.map(x => `<td><input type="number" step="0.5" data-wine="${x.id}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
@@ -429,7 +465,7 @@ async function loadStats(quiet) {
     const d = await orgApi('getPresenter', { eventId: current.eventId }, { quiet });
     const nat = Object.fromEntries(d.national.map(n => [n.id, n]));
     $('#stats').innerHTML = `<table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th>National avg</th></tr>
-      ${d.chapter.wines.map(w => `<tr><td>${w.position}</td><td style="text-align:left">${w.name || ''}</td><td>${w.n}</td>
+      ${d.chapter.wines.map(w => `<tr><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td>${w.n}</td>
       <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
       <td>${nat[w.id] ? nat[w.id].mean : '–'}</td></tr>`).join('')}</table>`;
   } catch (e) { if (!quiet) msg(e.message, true); }

@@ -8,7 +8,7 @@ function validScore_(v) {
   return v !== '' && v !== null && !isNaN(n) && n >= CONFIG.SCORE_MIN && n <= CONFIG.SCORE_MAX;
 }
 
-/** p.tasterId, p.scores = { W001: 17, W007: 15.5, ... } */
+/** p.tasterId, p.scores = { NTPA: 17, NTPC: 15.5, ... } */
 function submitScores(p, ctx) {
   const ev = ctx.taster.event;
   if (ev.status !== CONFIG.STATUS.OPEN) throw new AppError('Scoring is closed');
@@ -19,7 +19,7 @@ function submitScores(p, ctx) {
 
 /**
  * Organizer grid entry (paper score sheets, or live entry).
- * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', scores: { W001: 16, ... } }, ... ]
+ * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', scores: { NTPA: 16, ... } }, ... ]
  */
 function enterScores(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);

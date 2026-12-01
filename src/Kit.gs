@@ -2,7 +2,7 @@
  * Kit.gs — slides and the offline event kit.
  *
  * Master deck convention: put a line in each wine slide's SPEAKER NOTES:
- *     WINE: W001
+ *     WINE: NTPA
  * Slides with "ALWAYS" in their notes (title, rules, etc.) are kept in every kit.
  * Run buildSlideMap() once after editing the master deck.
  */
@@ -66,7 +66,7 @@ function buildPresentationPdf_(wines) {
 }
 
 function buildScoreSheetPdf_(chapterName, date, wines) {
-  const cols = wines.map(w => `<th>${w.position}</th>`).join('');
+  const cols = wines.map(w => `<th>${w.id}</th>`).join('');
   const blankRow = `<tr><td class="name"></td>${wines.map(() => '<td></td>').join('')}</tr>`;
   const html = `
     <html><head><style>

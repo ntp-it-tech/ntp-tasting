@@ -8,9 +8,9 @@ function seedTestData() {
   appendRows_('Chapters',   [{ chapterId: 'TEST', name: 'Test Chapter', accessLevel: 2, active: true }]);
   appendRows_('Organizers', [{ email: me, chapterId: 'TEST', name: 'Test Organizer', active: true }]);
   appendRows_('Wines', [
-    { nationalWineId: 'W001', name: 'Sample Cabernet', producer: 'Winery A', region: 'Napa', vintage: 2021, price: 30 },
-    { nationalWineId: 'W002', name: 'Sample Merlot',   producer: 'Winery B', region: 'Sonoma', vintage: 2020, price: 25 },
-    { nationalWineId: 'W003', name: 'Sample Syrah',    producer: 'Winery C', region: 'Paso Robles', vintage: 2022, price: 28 },
+    { nationalWineId: 'NTPA', name: 'Sample Cabernet', producer: 'Winery A', region: 'Napa', vintage: 2021, price: 30 },
+    { nationalWineId: 'NTPB', name: 'Sample Merlot',   producer: 'Winery B', region: 'Sonoma', vintage: 2020, price: 25 },
+    { nationalWineId: 'NTPC', name: 'Sample Syrah',    producer: 'Winery C', region: 'Paso Robles', vintage: 2022, price: 28 },
   ]);
   console.log('Seeded for ' + me);
 }

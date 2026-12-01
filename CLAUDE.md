@@ -56,8 +56,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - After changing `docs/`: commit and `git push` (once GitHub Pages is set up); locally just reload.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
 
+## Wines
+- `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, tick the wines they pour, and pour in the standard order NTPA → NTPL by default; the organizer can untick wines and reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
+
 ## Master slide deck convention
-- Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: W001`).
+- Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: NTPA`).
 - Slides to include in every kit (title, instructions) have `ALWAYS` in their notes.
 - After editing the deck, run `buildSlideMap` (writes slide objectIds into the Wines tab).
 

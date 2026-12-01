@@ -13,7 +13,8 @@ function requestCode(p) {
   rateLimit_('rl:' + email, CONFIG.MAX_CODE_REQUESTS_PER_HOUR);
 
   const org = findOne_('Organizers', o => String(o.email).toLowerCase() === email && o.active === true);
-  // Same reply whether or not the email is registered (don't reveal who is).
+  // Same reply whether or not the email is registered (don't reveal who is). The log (Executions) tells the truth.
+  console.log(`requestCode ${email}: ${org ? 'active organizer — emailing code' : 'NOT an active organizer — no email sent'}`);
   if (org) {
     const code = randomDigits_(6);
     cache.put('code:' + email, code, CONFIG.CODE_TTL_SECONDS);

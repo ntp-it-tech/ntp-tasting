@@ -19,11 +19,14 @@ function sheet_(name) {
 function readTable_(name) {
   const values = sheet_(name).getDataRange().getValues();
   const headers = values.shift();
+  // Number rows BEFORE skipping blanks, so _row is the real sheet row even when there are
+  // empty rows in between. (Filtering first shifted _row and made updates/deletes hit the wrong row.)
   return values
-    .filter(r => !isBlankRow_(r))
-    .map((r, i) => {
-      const o = { _row: i + 2 };
-      headers.forEach((h, j) => o[h] = r[j]);
+    .map((r, i) => ({ r, row: i + 2 }))
+    .filter(x => !isBlankRow_(x.r))
+    .map(x => {
+      const o = { _row: x.row };
+      headers.forEach((h, j) => o[h] = x.r[j]);
       return o;
     });
 }

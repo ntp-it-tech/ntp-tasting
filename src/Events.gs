@@ -31,7 +31,7 @@ function createEvent(p, ctx) {
   return { eventId: ev.eventId, pin: ev.pin, joinToken: ev.joinToken };
 }
 
-/** p.wines = ['W001', 'W007', ...] in tasting order (A, B, C ...). */
+/** p.wines = ['NTPA', 'NTPC', ...] in the chapter's tasting order (position 1, 2, 3 … is stored). */
 function setWines(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   if (ev.status !== CONFIG.STATUS.SETUP && ev.status !== CONFIG.STATUS.OPEN)
@@ -44,7 +44,7 @@ function setWines(p, ctx) {
   withLock_(() => {
     deleteRows_('EventWines', r => r.eventId === ev.eventId);
     appendRows_('EventWines', wines.map((id, i) => ({
-      eventId: ev.eventId, position: String.fromCharCode(65 + i), nationalWineId: id,
+      eventId: ev.eventId, position: i + 1, nationalWineId: id,
     })));
   });
   return { count: wines.length };
@@ -73,7 +73,8 @@ function newJoinLink(p, ctx) {
 function eventWines_(eventId) {
   const wines = readTable_('Wines');
   return findRows_('EventWines', r => r.eventId === eventId)
-    .sort((a, b) => a.position.localeCompare(b.position))
+    .map(r => Object.assign(r, { position: posNum_(r.position) }))
+    .sort((a, b) => a.position - b.position)
     .map(r => {
       const w = wines.find(x => x.nationalWineId === r.nationalWineId) || {};
       return { position: r.position, id: r.nationalWineId, name: w.name, producer: w.producer,
@@ -115,4 +116,10 @@ function joinEvent(p, ctx) {
     wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
     scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
   };
+}
+
+/** Tasting position as a number. Older events stored letters (A = 1). */
+function posNum_(v) {
+  if (typeof v === 'string' && /^[A-Z]$/i.test(v.trim())) return v.trim().toUpperCase().charCodeAt(0) - 64;
+  return Number(v);
 }
