@@ -69,7 +69,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Shopify wine orders
 - The retailer's Shopify **Flow** ("Order created" → Send HTTP request) POSTs each order to /exec as action `shopifyOrder`, checked by Script Property `SHOPIFY_SECRET` (create with `makeShopifySecret`). Setup steps for a non-developer: **SHOPIFY_FLOW.md**.
-- Orders tab: matched to a chapter by organizer email; unmatched ones are assigned by the admin under **Wine orders** (organizer page). Wines are recognised by SKU = NTPx or `Wines.shopifySku` (Manage wines column, comma list — the same wine can be several products), or NTPx in the title. Full-case products (East/West) = one of every wine: SKUs in Script Property `SHOPIFY_CASE_SKUS` (edited on Manage wines) or "Full case" in the title.
+- Orders tab: matched to a chapter by organizer email, else by chapter name in the order note (buyers are asked to write it; `chapterFromNote_`); unmatched ones are assigned by the admin under **Wine orders** (organizer page). Wines are recognised by SKU = NTPx or `Wines.shopifySku` (Manage wines column, comma list — the same wine can be several products), or NTPx in the title. Full-case products (East/West) = one of every wine: SKUs in Script Property `SHOPIFY_CASE_SKUS` (edited on Manage wines) or "Full case" in the title.
 - A new tasting with nothing saved yet pre-ticks the chapter's ordered wines (`getEventAdmin.orderedWines`).
 - Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
 

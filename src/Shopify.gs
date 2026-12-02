@@ -7,8 +7,8 @@
  * See SHOPIFY_FLOW.md (repo root) for the exact Flow setup.
  *
  * Each order becomes a row in the Orders tab:
- *  - matched to a chapter by the order's email (an organizer's email in Organizers), otherwise left
- *    unmatched for the admin to assign on the organizer page (Wine orders);
+ *  - matched to a chapter by the order's email (an organizer's email in Organizers), else by a chapter name
+ *    written in the order note, otherwise left unmatched for the admin to assign on the organizer page (Wine orders);
  *  - line items become NTP wine IDs by SKU (= NTPA…, or one of Wines.shopifySku — comma list), or "NTPA" in the title;
  *    a full-case product (SKU in Script Property SHOPIFY_CASE_SKUS, or "Full case" in the title) counts as one of every wine.
  * Orders with no NTP wine and no organizer email are ignored (the store's other customers).
@@ -58,11 +58,14 @@ function shopifyOrder(p) {
   const email = lower_(o.email);
   const org = email ? findOne_('Organizers', r => lower_(r.email) === email) : null;
   if (!ids.length && !org) return { stored: false, reason: 'not an NTP order' };
+  // Anyone may buy for a chapter: the NTP order page asks them to write the chapter name in the order note.
+  const byNote = org ? null : chapterFromNote_(o.note);
 
   const row = {
     orderId, orderName: cleanText_(o.name, 40), orderedAt: o.createdAt ? new Date(o.createdAt) : new Date(),
     email, customerName: cleanText_(o.customer, 80),
-    chapterId: org ? String(org.chapterId) : '', matchedBy: org ? 'email' : '',
+    chapterId: org ? String(org.chapterId) : byNote ? byNote.chapterId : '',
+    matchedBy: org ? 'email' : byNote ? 'note' : '',
     wines: ids.map(id => `${id}×${qty[id]}`).join(', '), otherItems: cleanText_(other.join(', '), 1000),
     discountCodes: cleanText_([].concat(o.discountCodes || []).join(', '), 200),
     note: cleanText_(o.note, 500), receivedAt: new Date(),
@@ -114,6 +117,26 @@ function orderedWines_(chapterId) {
   findRows_('Orders', r => String(r.chapterId) === String(chapterId))
     .forEach(r => String(r.wines || '').split(',').forEach(x => { const id = x.trim().split('×')[0]; if (id) ids.add(id); }));
   return [...ids].sort();
+}
+
+/**
+ * The chapter named in an order note, e.g. "Hudson Valley chapter" → Hudson Valley. Case, punctuation and
+ * accents are ignored; the longest matching chapter name wins (so "Hudson Valley" beats "Hudson").
+ * Returns null if no chapter or two different chapters match equally — the admin then picks one.
+ */
+function chapterFromNote_(note) {
+  const norm = v => ' ' + String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const text = norm(note);
+  if (text.trim().length < 3) return null;
+  const hits = readTable_('Chapters')
+    .filter(c => isTrue_(c.active) && !isTestChapter_(c.chapterId))
+    .map(c => ({ chapterId: String(c.chapterId), name: String(c.name), key: norm(c.name) }))
+    .filter(c => c.key.trim().length >= 3 && text.includes(c.key))
+    .sort((a, b) => b.key.length - a.key.length);
+  if (!hits.length) return null;
+  if (hits[1] && hits[1].key.length === hits[0].key.length) return null;   // ambiguous
+  return hits[0];
 }
 
 /** Compare secrets without stopping at the first different character. */

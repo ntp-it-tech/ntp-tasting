@@ -94,7 +94,7 @@
     <button class="secondary" id="ordersBack">← All tastings</button>
     <h2>Wine orders</h2>
     <p class="hint">Orders arrive from the retailer's Shopify store automatically. They're matched to a chapter by the
-      organizer's email; anything that doesn't match waits here for you to pick the chapter.</p>
+      organizer's email, or by the chapter name written in the order note; anything that doesn't match waits here for you to pick the chapter.</p>
     <div id="ordersUnmatched"></div>
     <h3>By chapter</h3>
     <input id="ordersFilter" placeholder="Filter chapters">
@@ -336,6 +336,7 @@ function renderOrders() {
       const os = byCh[c.chapterId] || [];
       return `<div class="card org-card"><strong>${esc(c.name)}</strong> ${os.length ? `<span class="pill active">${os.length} order(s)</span>` : '<span class="pill pending">no order yet</span>'}
         ${os.map(o => `<div class="order-line" data-order="${esc(o.orderId)}">${orderLine(o)}
+          <br><span class="muted">Matched by ${o.matchedBy === 'email' ? 'organizer email' : o.matchedBy === 'note' ? 'chapter name in the order note' : 'you'}</span>
           <button class="secondary small" data-unassign>Not this chapter</button></div>`).join('')}</div>`;
     }).join('');
   const n = unmatched.length;

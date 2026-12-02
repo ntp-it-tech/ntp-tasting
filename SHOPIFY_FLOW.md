@@ -40,6 +40,16 @@ Do **one** of these:
 Products that aren't NTP wines, such as UPS shipping or gift bags, are listed as "other items" and otherwise ignored.
 Each new season the store gets new products (ntp-2027-…), so re-enter the SKUs when you enter the new wines.
 
+### Ask buyers for their chapter
+
+Anyone may buy the wines for a chapter, not only the organizer. Put this on the NTP order page:
+
+> **At checkout, write your AWS chapter name in the order notes.**
+
+The app matches the note to a chapter name in the Chapters tab, for example "Hudson Valley chapter" → Hudson Valley.
+Check that the retailer's checkout shows the **order notes** box. In Shopify, go to Settings → Checkout and
+turn on "Allow customers to add a note", or the cart page's note field.
+
 ---
 
 ## Part 2 — Shopify Flow (retailer's Shopify admin)
@@ -94,7 +104,7 @@ Each new season the store gets new products (ntp-2027-…), so re-enter the SKUs
 | No row, and the Apps Script **Executions** log shows "Not allowed" | The secret in the Flow body doesn't match `SHOPIFY_SECRET` |
 | Flow can't save the body: "json filter" error | Replace each `{{ x \| json }}` with `"{{ x }}"` (quoted). It works unless names contain `"` |
 | A row appears but **wines** is empty and everything is under other items | The SKUs aren't known: fill in **Shopify SKU** on Manage wines |
-| A row appears with no chapter | The order email isn't an organizer's email: assign it under **Wine orders** |
+| A row appears with no chapter | Not an organizer's email and no recognisable chapter name in the order note: assign it under **Wine orders** |
 | No row, no error | An order with no NTP wines from someone who isn't an organizer is ignored on purpose |
 
 ---
@@ -102,7 +112,8 @@ Each new season the store gets new products (ntp-2027-…), so re-enter the SKUs
 ## How matching works (for whoever maintains this)
 
 - Code: `src/Shopify.gs` (`shopifyOrder`, `adminListOrders`, `adminAssignOrder`, `orderedWines_`).
-- **Chapter:** the order email is matched to the Organizers tab. Otherwise the order is unmatched until the
+- **Chapter:** the order email is matched to the Organizers tab; else a chapter name in the order note
+  (`chapterFromNote_`: case, punctuation and accents ignored, longest name wins, a tie = unmatched). Otherwise the order is unmatched until the
   admin picks a chapter, or marks it "Not an NTP chapter order" (stored as `IGNORE`).
 - **Wines:** a SKU equal to `NTPx` or to one of `Wines.shopifySku` (comma list), or `NTPx` in the title. A full-case line
   (SKU in Script Property `SHOPIFY_CASE_SKUS`, set on Manage wines, or "Full case" in the title) adds one of every wine per case.
