@@ -93,8 +93,11 @@ function adminSaveOrganizer(p, ctx) {
   const active = p.active === true;
   if (!name) throw new AppError('Enter a name');
   const wantsTest = chapterId === CONFIG.NEW_TEST_CHAPTER;
-  let chapter = wantsTest ? null : findOne_('Chapters', c => String(c.chapterId) === chapterId);
-  if (!wantsTest && !chapter) throw new AppError('Pick a chapter');
+  const wantsNew = chapterId === CONFIG.NEW_CHAPTER;
+  const newChapterName = cleanText_(p.newChapterName, 80);
+  if (wantsNew && !newChapterName) throw new AppError('Type the new chapter\'s name');
+  let chapter = wantsTest || wantsNew ? null : findOne_('Chapters', c => String(c.chapterId) === chapterId);
+  if (!wantsTest && !wantsNew && !chapter) throw new AppError('Pick a chapter');
   if (email === lower_(ctx.organizer.email) && !active) throw new AppError('You can\'t deactivate yourself');
 
   let moved = false;
@@ -103,6 +106,7 @@ function adminSaveOrganizer(p, ctx) {
     if (p.isNew && o) throw new AppError('That email is already listed');
     if (!o && !p.isNew) throw new AppError('Organizer not found');
     if (wantsTest) { chapter = createTestChapter_(name); chapterId = chapter.chapterId; }
+    if (wantsNew) { chapter = findOrCreateChapter_(newChapterName); chapterId = chapter.chapterId; }
     if (!o) {
       appendRows_('Organizers', [{ email, chapterId, name, active, requestedAt: '', approvedAt: active ? new Date() : '', note: '' }]);
       return active;
@@ -115,7 +119,7 @@ function adminSaveOrganizer(p, ctx) {
 
   if (!active || moved) endSessions_(email);   // deactivated, or moved chapter: sign them out so it takes effect now
   if (welcome) sendWelcome_(email, name, chapter.name);
-  return { saved: true, welcomed: welcome, chapterName: chapter.name };
+  return { saved: true, welcomed: welcome, chapterName: chapter.name, newChapter: wantsNew };
 }
 
 /** Remove an organizer row entirely. With { reject: true } (a pending request) the person is emailed that they weren't approved. */
@@ -165,6 +169,15 @@ function isTestChapter_(chapterId) {
 function createTestChapter_(organizerName) {
   const c = { chapterId: CONFIG.TEST_PREFIX + '-' + randomToken_(6).toUpperCase(),
               name: 'Test – ' + organizerName, accessLevel: CONFIG.ACCESS.LINK_PIN, active: true };
+  appendRows_('Chapters', [c]);
+  return c;
+}
+
+/** A real chapter by name (case-insensitive), created if it doesn't exist yet. Call inside withLock_. */
+function findOrCreateChapter_(name) {
+  const existing = findOne_('Chapters', c => lower_(c.name) === lower_(name) && !isTestChapter_(c.chapterId));
+  if (existing) return { chapterId: String(existing.chapterId), name: String(existing.name) };
+  const c = { chapterId: 'CH-' + randomToken_(6).toUpperCase(), name, accessLevel: CONFIG.ACCESS.LINK_PIN, active: true };
   appendRows_('Chapters', [c]);
   return c;
 }

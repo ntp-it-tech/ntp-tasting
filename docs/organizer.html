@@ -51,7 +51,7 @@
       <strong>Add an organizer</strong>
       <label for="addName">Name</label><input id="addName" maxlength="60">
       <label for="addEmail">Email</label><input id="addEmail" type="email">
-      <label for="addChapter">Chapter</label><select id="addChapter"></select>
+      <label for="addChapter">Chapter</label><select id="addChapter"></select><input class="newChapterName" id="addNewChapter" maxlength="80" placeholder="New chapter name" hidden>
       <button id="addOrg">Add and email them</button>
     </div>
 
@@ -76,7 +76,7 @@
     <button class="secondary" id="back">← All tastings</button>
     <h2 id="evTitle"></h2>
     <div class="card">
-      <strong>1. Wines</strong> <span class="muted">(standard order NTPA → NTPL · untick wines you aren't pouring, use ↑ ↓ to change the order)</span>
+      <strong>1. Wines</strong> <span class="muted">(tick the wines you're pouring — they go in standard order NTPA → NTPL; use ↑ ↓ to change it)</span>
       <div id="wineChoices" class="checklist"></div>
       <div id="wineOrder"></div>
       <p class="range-error" id="winesHint" hidden></p>
@@ -85,9 +85,26 @@
 
     <div class="card">
       <strong>2. Tasting link for members</strong> — PIN <strong id="evPin"></strong>
-      <input id="evLink" readonly onclick="this.select()">
-      <button class="secondary" id="copyLink">Copy link</button>
-      <button class="secondary" id="newLink">New link + PIN</button>
+      <div class="link-row">
+        <div id="qrSmall" class="qr-small" title="Show full screen"></div>
+        <div class="link-main">
+          <input id="evLink" readonly onclick="this.select()">
+          <button class="secondary" id="copyLink">Copy link</button>
+          <button class="secondary" id="showQr">Show QR full screen</button>
+          <button class="secondary" id="downloadQr">Download QR</button>
+          <button class="secondary" id="newLink">New link + PIN</button>
+          <p class="hint">Tasters scan the QR code with their phone camera, then enter the PIN. Show it full screen on the projector, or print it for the tables.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="qrOverlay" class="qr-overlay" hidden>
+      <div class="qr-box">
+        <h2>Scan to score</h2>
+        <div id="qrBig"></div>
+        <p class="qr-pin">PIN <b id="qrPin"></b></p>
+        <p class="muted">Click anywhere or press Esc to close</p>
+      </div>
     </div>
 
     <div class="card">
@@ -141,6 +158,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
+<script src="js/vendor/qrcode.js"></script>
 <script>
 let current = null, allWines = [], order = [];
 
@@ -208,6 +226,7 @@ $('#rqSend').onclick = async () => {
 // ---------- Admin: manage organizers ----------
 let adminData = { organizers: [], chapters: [] };
 const NEW_TEST = '__NEW_TEST__';   // = CONFIG.NEW_TEST_CHAPTER on the server
+const NEW_CHAPTER = '__NEW_CHAPTER__';   // = CONFIG.NEW_CHAPTER on the server
 $('#manageOrgs').onclick = () => openAdmin();
 $('#adminBack').onclick = () => { history.replaceState(null, '', location.pathname); loadEvents(); refreshPendingBadge(); };
 $('#orgFilter').oninput = renderOrgList;
@@ -231,8 +250,22 @@ async function openAdmin() {
 function chapterOptions(selected) {
   return '<option value="">— Pick chapter —</option>' + adminData.chapters.map(c =>
     `<option value="${esc(c.chapterId)}" ${c.chapterId === selected ? 'selected' : ''}>${esc(c.name)}${c.active ? '' : ' (inactive)'}</option>`).join('') +
+    `<option value="${NEW_CHAPTER}">➕ Add a new chapter…</option>` +
     `<option value="${NEW_TEST}" ${selected === NEW_TEST ? 'selected' : ''}>➕ New private test chapter</option>`;
 }
+/** Box for the new chapter's name, shown when "Add a new chapter…" is picked. */
+function newChapterBox(prefill = '') {
+  return `<input class="newChapterName" maxlength="80" placeholder="New chapter name" value="${esc(prefill)}" hidden>`;
+}
+// Show / hide the name box next to whichever chapter dropdown changed.
+$('#admin').addEventListener('change', e => {
+  if (!e.target.matches('.orgChapter, #addChapter')) return;
+  const box = e.target.nextElementSibling;
+  if (box && box.classList.contains('newChapterName')) {
+    box.hidden = e.target.value !== NEW_CHAPTER;
+    if (!box.hidden) box.focus();
+  }
+});
 
 function renderAdmin() {
   const pending = adminData.organizers.filter(o => o.status === 'pending');
@@ -241,7 +274,7 @@ function renderAdmin() {
       <strong>${esc(o.name)}</strong> · ${esc(o.email)}<br>
       <span class="muted">Requested ${o.requestedAt ? new Date(o.requestedAt).toLocaleDateString() : '—'}</span>
       ${o.note ? `<p style="margin:6px 0">“${esc(o.note)}”</p>` : ''}
-      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>
+      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox(o.chapterId ? '' : o.note)}
       <button data-act="approve">Approve</button>
       <button class="secondary" data-act="reject">Reject</button>
     </div>`).join('') : '<p class="muted">No requests waiting.</p>';
@@ -258,7 +291,7 @@ function renderOrgList() {
     <div class="card org-card" data-email="${esc(o.email)}">
       <strong>${esc(o.name)}</strong> <span class="pill ${o.status}">${o.status}</span><br>
       <span class="muted">${esc(o.email)}</span>
-      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>
+      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox()}
       <button class="secondary" data-act="save">Save chapter</button>
       ${o.status === 'active'
         ? '<button class="secondary" data-act="deactivate">Deactivate</button>'
@@ -273,7 +306,10 @@ $('#admin').addEventListener('click', async e => {
   const card = b.closest('[data-email]');
   const o = adminData.organizers.find(x => x.email === card.dataset.email);
   const chapterId = card.querySelector('.orgChapter').value;
-  const save = active => orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId, active });
+  const newChapterName = (card.querySelector('.newChapterName') || {}).value || '';
+  if (['approve', 'save'].includes(b.dataset.act) && chapterId === NEW_CHAPTER && !newChapterName.trim())
+    return msg('Type the new chapter\'s name', true);
+  const save = active => orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId, newChapterName, active });
   try {
     let text;
     switch (b.dataset.act) {
@@ -303,8 +339,10 @@ $('#admin').addEventListener('click', async e => {
 $('#addOrg').onclick = async () => {
   try {
     const d = await orgApi('adminSaveOrganizer', { isNew: true, active: true, name: $('#addName').value,
-                                                   email: $('#addEmail').value, chapterId: $('#addChapter').value });
-    $('#addName').value = $('#addEmail').value = '';
+                                                   email: $('#addEmail').value, chapterId: $('#addChapter').value,
+                                                   newChapterName: $('#addNewChapter').value });
+    $('#addName').value = $('#addEmail').value = $('#addNewChapter').value = '';
+    $('#addNewChapter').hidden = true;
     adminData = await orgApi('adminListOrganizers');
     renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : 'Organizer added');
   } catch (e) { msg(e.message, true); }
@@ -330,16 +368,16 @@ async function openEvent(eventId) {
     current = await orgApi('getEventAdmin', { eventId });
     order = current.wines.map(w => w.id);
     const fresh = !order.length;
-    if (fresh) order = allWines.map(w => w.id).sort();   // new tasting: NTPA → NTPL until the organizer changes it
     $('#evTitle').textContent = 'Tasting ' + String(current.date).slice(0, 10);
     renderStatus();
     $('#evPin').textContent = current.pin;
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
     $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
+    renderQr();
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
     if (current.wines.length) loadStats(true);
     show('event');
-    msg(fresh && order.length ? 'Wines start in order NTPA → NTPL. Untick or reorder if needed, then press Save wines.' : '');
+    msg(fresh ? 'Start by ticking the wines you are pouring, then press Save wines.' : '');
   } catch (e) { msg(e.message, true); }
 }
 
@@ -357,6 +395,38 @@ $('#copyLink').onclick = async () => {
   clearTimeout(b.reset);
   b.reset = setTimeout(() => { b.textContent = 'Copy link'; b.classList.remove('copied'); }, 2000);
 };
+// ---------- QR code for the tasting link (made in the browser; the link isn't sent anywhere) ----------
+function makeQr(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; }
+function renderQr() {
+  const svg = makeQr($('#evLink').value).createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  $('#qrSmall').innerHTML = svg;
+  $('#qrBig').innerHTML = svg;
+  $('#qrPin').textContent = current.pin;
+}
+const openQr = () => { $('#qrOverlay').hidden = false; };
+$('#showQr').onclick = openQr;
+$('#qrSmall').onclick = openQr;
+$('#qrOverlay').onclick = () => { $('#qrOverlay').hidden = true; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#qrOverlay').hidden = true; });
+$('#downloadQr').onclick = () => {
+  // Printable PNG: QR + "Scan to score" + PIN
+  const q = makeQr($('#evLink').value), n = q.getModuleCount(), cell = 12, quiet = 4 * cell;
+  const size = n * cell + quiet * 2, c = document.createElement('canvas');
+  c.width = size; c.height = size + 150;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let col = 0; col < n; col++)
+    if (q.isDark(r, col)) g.fillRect(quiet + col * cell, quiet + r * cell, cell, cell);
+  g.textAlign = 'center';
+  g.font = 'bold 44px Arial'; g.fillText('Scan to score', size / 2, size + 40);
+  g.font = 'bold 56px Arial'; g.fillText('PIN ' + current.pin, size / 2, size + 115);
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `Tasting ${String(current.date).slice(0, 10)} QR.png`;
+  a.click();
+};
+
 $('#newLink').onclick = async () => {
   if (!confirm('The old link and PIN will stop working. Continue?')) return;
   try { const d = await orgApi('newJoinLink', { eventId: current.eventId }); await openEvent(current.eventId);
@@ -455,7 +525,12 @@ function renderWineChoices() {
       `<label><input type="checkbox" data-id="${esc(w.id)}" ${order.includes(w.id) ? 'checked' : ''}> ${wineLabel(w)}</label>`).join('');
   if (current) updateWineHints();
   document.querySelectorAll('#wineChoices input').forEach(cb => cb.onchange = () => {
-    order = cb.checked ? order.concat(cb.dataset.id) : order.filter(id => id !== cb.dataset.id);
+    const id = cb.dataset.id;
+    if (!cb.checked) order = order.filter(x => x !== id);
+    else {   // slot it into standard order: before the first ticked wine with a later ID
+      const at = order.findIndex(x => String(x).localeCompare(String(id)) > 0);
+      order.splice(at < 0 ? order.length : at, 0, id);
+    }
     renderWineChoices();
   });
 }

@@ -57,7 +57,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
 
 ## Wines
-- `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, tick the wines they pour, and pour in the standard order NTPA → NTPL by default; the organizer can untick wines and reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
+- `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, start a new tasting with nothing ticked, tick the wines they pour (each ticked wine slots into standard order NTPA → NTPL), and can reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
 
 ## Pacing and counts
 - Default: tasters can score all wines at once. **Score one wine at a time** (organizer status card) sets `Events.currentPosition` = 1; **Proceed to next wine ▶** / **◀ Back** move it; **All wines at once** clears it. Phones show earlier wines locked, the current one open, later ones hidden; `submitScores` accepts only the current wine. The organizer grid (paper entry) is never restricted.
@@ -102,10 +102,9 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 3. GitHub repo + GitHub Pages
 4. PROD project + PROD deployment ID in .vscode/tasks.json
 5. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
-6. QR code for the taster link on the organizer page
-7. Level-3 access: personal member links emailed from a roster
-8. Import of scores from old-style chapter spreadsheets, if needed
-9. Handoff guide for a non-developer successor ("Running NTP")
+6. Level-3 access: personal member links emailed from a roster
+7. Import of scores from old-style chapter spreadsheets, if needed
+8. Handoff guide for a non-developer successor ("Running NTP")
 
 ## Conventions
 - Never hard-code IDs in code; use Script Properties.
@@ -113,4 +112,5 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Score range 0–20 (CONFIG.SCORE_MIN/MAX).
 - Don't rename/reorder sheet header columns; SHEETS in Config.gs is the schema. New columns go at the END, then run `setupMasterSheets` (it appends missing trailing headers).
 - Anything user-typed rendered with innerHTML goes through `esc()` (docs/js/api.js).
+- Tasting-link QR code is made in the browser by `docs/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT); the link is never sent to a QR service.
 - Every server call shows busy feedback automatically (`Busy` in api.js); pass `{ quiet: true }` for background calls.

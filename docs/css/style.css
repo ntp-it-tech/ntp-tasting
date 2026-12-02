@@ -104,3 +104,18 @@ select.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00;
 #grid select.cond { width: 78px; font-size: 11px; }
 
 button.copied { background: #e3f3e3; border-color: #2e7d32; color: #1b5e20; }
+
+/* QR code for the tasting link */
+.link-row { display: flex; gap: 16px; align-items: flex-start; margin-top: 8px; }
+.link-main { flex: 1; min-width: 0; }
+.qr-small { width: 140px; flex: none; cursor: zoom-in; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.qr-small svg { display: block; width: 100%; height: auto; }
+.qr-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 1000; display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
+.qr-overlay[hidden] { display: none; }
+.qr-box { background: #fff; border-radius: 16px; padding: 24px 32px; text-align: center; }
+.qr-box h2 { margin: 0 0 8px; font-size: 36px; }
+#qrBig svg { display: block; width: min(70vh, 80vw); height: auto; margin: 0 auto; }
+.qr-pin { font-size: 40px; margin: 12px 0 4px; }
+@media (max-width: 560px) { .link-row { flex-direction: column; } .qr-small { width: 160px; } }
+
+.newChapterName { margin-top: 6px; border-color: #c77700; }

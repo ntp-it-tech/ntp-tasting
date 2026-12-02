@@ -49,6 +49,7 @@ const CONFIG = {
   // NEW_TEST_CHAPTER is the request/approve value meaning "create a private test chapter for this person".
   TEST_PREFIX: 'TEST',
   NEW_TEST_CHAPTER: '__NEW_TEST__',
+  NEW_CHAPTER: '__NEW_CHAPTER__',   // admin dropdown value: create a real chapter from the typed name
   MAX_ACCESS_REQUESTS_PER_HOUR: 30, // organizer access requests, all emails together
 
   // Caching
