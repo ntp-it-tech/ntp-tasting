@@ -17,7 +17,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Auth.gs` organizer code sign-in + sessions; taster access (event token + PIN, or member token)
   - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
-  - `Season.gs` startNewSeason (yearly fresh master sheet)
+  - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow
   - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
 - `dev/.clasp.json` and `prod/.clasp.json` both use `rootDir: ../src`. `prod/.claspignore` excludes Tests.gs.
 - Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
@@ -33,6 +33,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `ADMIN_EMAIL` — ntp-it@americanwinesociety.net
 - `ENVIRONMENT` — DEV or PROD
 - `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns)
+- `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
+- `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
 
 ## Organizer registration
 - Anyone can click **Request organizer access** on the sign-in page → Organizers row with `active` FALSE, email to ADMIN_EMAIL.
@@ -64,6 +66,12 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - The copy lands in the root of ntp-it's My Drive and isn't shared; the log lists next steps.
 - Then enter the new wines: organizer page → **Manage wines** (admin only, `adminSaveWines`) — rows NTPA–NTPL, name/producer/region/vintage/price; empty name removes a wine unless a tasting uses it; slideObjectId is left for `buildSlideMap`. Or type into the Wines tab directly.
 - **Import from a spreadsheet** (on Manage wines): paste cells from Google Sheets/Excel or choose a CSV; headers are matched by name (ID, Wine/Name, Producer/Winery, Region/Appellation, Vintage/Year, Price), else by column order. It only fills the table — review, then Save wines. Parsing is in the browser (`parseDelimited`, `winesFromRows` in organizer.html).
+
+## Shopify wine orders
+- The retailer's Shopify **Flow** ("Order created" → Send HTTP request) POSTs each order to /exec as action `shopifyOrder`, checked by Script Property `SHOPIFY_SECRET` (create with `makeShopifySecret`). Setup steps for a non-developer: **SHOPIFY_FLOW.md**.
+- Orders tab: matched to a chapter by organizer email; unmatched ones are assigned by the admin under **Wine orders** (organizer page). Wines are recognised by SKU = NTPx or `Wines.shopifySku` (Manage wines column, comma list — the same wine can be several products), or NTPx in the title. Full-case products (East/West) = one of every wine: SKUs in Script Property `SHOPIFY_CASE_SKUS` (edited on Manage wines) or "Full case" in the title.
+- A new tasting with nothing saved yet pre-ticks the chapter's ordered wines (`getEventAdmin.orderedWines`).
+- Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
 
 ## Deleting a tasting
 - **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. Test chapters: a simple confirm. Real chapters: the organizer must type the tasting date (yyyy-mm-dd). Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.

@@ -79,8 +79,26 @@
       <button class="secondary" id="wineImportBtn">Fill the table</button>
     </details>
     <div style="overflow-x:auto"><table id="winesGrid" class="wines-grid"></table></div>
+    <p class="muted">Shopify SKU: the retailer's SKU for that bottle. If the same wine is sold as more than one product
+      (e.g. an add-on bottle and a custom-order bottle), list every SKU, separated by commas.</p>
+    <label for="caseSkus">Full-case SKUs (Shopify)</label>
+    <input id="caseSkus" placeholder="e.g. NTP-2026-CASE-EAST, NTP-2026-CASE-WEST">
+    <p class="muted">An order containing one of these counts as one bottle of every wine above (per case).
+      Products with "Full case" in their title are counted the same way.</p>
     <button class="secondary" id="addWineRow">Add another wine</button>
     <button id="saveWines">Save wines</button>
+  </section>
+
+  <!-- Admin: wine orders from Shopify -->
+  <section id="ordersAdmin" data-view hidden>
+    <button class="secondary" id="ordersBack">← All tastings</button>
+    <h2>Wine orders</h2>
+    <p class="hint">Orders arrive from the retailer's Shopify store automatically. They're matched to a chapter by the
+      organizer's email; anything that doesn't match waits here for you to pick the chapter.</p>
+    <div id="ordersUnmatched"></div>
+    <h3>By chapter</h3>
+    <input id="ordersFilter" placeholder="Filter chapters">
+    <div id="ordersByChapter"></div>
   </section>
 
   <!-- Events list -->
@@ -92,6 +110,7 @@
     <button id="create">Create tasting</button>
     <button class="secondary" id="manageOrgs" hidden>Manage organizers <span id="pendingBadge"></span></button>
     <button class="secondary" id="manageWines" hidden>Manage wines</button>
+    <button class="secondary" id="wineOrders" hidden>Wine orders <span id="ordersBadge"></span></button>
     <button class="secondary" id="signout">Sign out</button>
   </section>
 
@@ -227,8 +246,10 @@ async function start() {
     $('#who').textContent = `${me.chapterName} — ${me.name || me.email}`;
     $('#manageOrgs').hidden = !me.isAdmin;
     $('#manageWines').hidden = !me.isAdmin;
+    $('#wineOrders').hidden = !me.isAdmin;
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
+    if (me.isAdmin) orgApi('adminListOrders', {}, { quiet: true }).then(d => { ordersData = d; renderOrders(); }).catch(() => {});
   }
   catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
 }
@@ -265,7 +286,7 @@ const NEW_CHAPTER = '__NEW_CHAPTER__';   // = CONFIG.NEW_CHAPTER on the server
 $('#manageOrgs').onclick = () => openAdmin();
 
 // ---------- Admin: wines ----------
-const WINE_FIELDS = [['name', 'Wine name'], ['producer', 'Producer'], ['region', 'Region'], ['vintage', 'Vintage'], ['price', 'Price']];
+const WINE_FIELDS = [['name', 'Wine name'], ['producer', 'Producer'], ['region', 'Region'], ['vintage', 'Vintage'], ['price', 'Price'], ['shopifySku', 'Shopify SKU']];
 function wineRow(id, w = {}) {
   return `<tr data-wine-id="${esc(id)}"><td><b class="wine-id">${esc(id)}</b></td>` +
     WINE_FIELDS.map(([f, label]) => `<td><input data-f="${f}" class="wf-${f}" placeholder="${label}" value="${esc(w[f] ?? '')}"></td>`).join('') + '</tr>';
@@ -278,8 +299,63 @@ function openWinesAdmin() {
   $('#winesGrid').innerHTML = '<tr><th>ID</th>' + WINE_FIELDS.map(([, l]) => `<th>${l}</th>`).join('') + '</tr>' +
     ids.map(id => wineRow(id, byId[id])).join('');
   show('winesAdmin'); msg('');
+  orgApi('adminWineSettings', {}, { quiet: true }).then(d => $('#caseSkus').value = d.caseSkus).catch(() => {});
 }
 $('#manageWines').onclick = openWinesAdmin;
+
+// ---------- Admin: wine orders ----------
+let ordersData = null;
+const IGNORE_ORDER = 'IGNORE';   // = ORDER_IGNORED on the server
+async function openOrders() {
+  try { ordersData = await orgApi('adminListOrders'); renderOrders(); show('ordersAdmin'); msg(''); }
+  catch (e) { msg(e.message, true); }
+}
+function orderLine(o) {
+  return `<b>${esc(o.orderName)}</b> · ${o.orderedAt ? new Date(o.orderedAt).toLocaleDateString() : ''} · ${esc(o.customerName)} &lt;${esc(o.email)}&gt;<br>
+    ${o.wines ? `<span class="wine-id">${esc(o.wines)}</span>` : '<span class="muted">no NTP wines recognised</span>'}
+    ${o.otherItems ? `<br><span class="muted">Other items: ${esc(o.otherItems)}</span>` : ''}
+    ${o.discountCodes ? `<br><span class="muted">Discount: ${esc(o.discountCodes)}</span>` : ''}
+    ${o.note ? `<br><span class="muted">Note: “${esc(o.note)}”</span>` : ''}`;
+}
+function renderOrders() {
+  const d = ordersData, f = $('#ordersFilter').value.trim().toLowerCase();
+  const opts = sel => '<option value="">— Pick chapter —</option>' +
+    d.chapters.map(c => `<option value="${esc(c.chapterId)}" ${c.chapterId === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('') +
+    `<option value="${IGNORE_ORDER}">Not an NTP chapter order (ignore)</option>`;
+  const unmatched = d.orders.filter(o => !o.chapterId);
+  $('#ordersUnmatched').innerHTML = unmatched.length ? `<h3>Needs a chapter (${unmatched.length})</h3>` + unmatched.map(o => `
+    <div class="card org-card" data-order="${esc(o.orderId)}">${orderLine(o)}
+      <select class="orderChapter">${opts('')}</select>
+      <button data-assign>Assign</button></div>`).join('') : '<p class="muted">Every order is matched to a chapter.</p>';
+  const byCh = {};
+  d.orders.filter(o => o.chapterId && o.chapterId !== IGNORE_ORDER).forEach(o => (byCh[o.chapterId] = byCh[o.chapterId] || []).push(o));
+  const chapters = d.chapters.filter(c => c.active || byCh[c.chapterId]).filter(c => !f || c.name.toLowerCase().includes(f));
+  const ordered = chapters.filter(c => byCh[c.chapterId]).length;
+  $('#ordersByChapter').innerHTML = `<p class="muted">${ordered} of ${chapters.length} chapter(s) have ordered.</p>` +
+    chapters.map(c => {
+      const os = byCh[c.chapterId] || [];
+      return `<div class="card org-card"><strong>${esc(c.name)}</strong> ${os.length ? `<span class="pill active">${os.length} order(s)</span>` : '<span class="pill pending">no order yet</span>'}
+        ${os.map(o => `<div class="order-line" data-order="${esc(o.orderId)}">${orderLine(o)}
+          <button class="secondary small" data-unassign>Not this chapter</button></div>`).join('')}</div>`;
+    }).join('');
+  const n = unmatched.length;
+  $('#ordersBadge').innerHTML = n ? `<span class="badge">${n} to match</span>` : '';
+}
+$('#wineOrders').onclick = openOrders;
+$('#ordersBack').onclick = loadEvents;
+$('#ordersFilter').oninput = () => ordersData && renderOrders();
+$('#ordersAdmin').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-assign], button[data-unassign]');
+  if (!b) return;
+  const box = b.closest('[data-order]');
+  const chapterId = b.dataset.assign !== undefined ? box.querySelector('.orderChapter').value : '';
+  if (b.dataset.assign !== undefined && !chapterId) return msg('Pick a chapter first', true);
+  try {
+    await orgApi('adminAssignOrder', { orderId: box.dataset.order, chapterId });
+    await openOrders();
+    msg(chapterId === IGNORE_ORDER ? 'Order ignored' : chapterId ? 'Order assigned' : 'Order moved back to "Needs a chapter"');
+  } catch (err) { msg(err.message, true); }
+});
 $('#winesBack').onclick = loadEvents;
 $('#addWineRow').onclick = () => {
   const used = [...document.querySelectorAll('#winesGrid [data-wine-id]')].map(r => r.dataset.wineId);
@@ -318,6 +394,7 @@ const IMPORT_HEADERS = {
   region: /^(region|appellation|origin|area|ava)$/,
   vintage: /^(vintage|year)$/,
   price: /^(price|cost|retail|\$|price ?\(.*\))$/,
+  shopifySku: /^(sku|shopify ?sku|variant ?sku)$/,
 };
 const isNtpId = v => /^ntp[a-z]$/i.test(String(v).trim());
 function winesFromRows(rows) {
@@ -364,7 +441,7 @@ $('#saveWines').onclick = async () => {
   const missingName = wines.find(w => !w.name && WINE_FIELDS.some(([f]) => f !== 'name' && w[f]));
   if (missingName) return msg(`${missingName.id} needs a wine name (or clear the whole row)`, true);
   try {
-    const d = await orgApi('adminSaveWines', { wines });
+    const d = await orgApi('adminSaveWines', { wines, caseSkus: $('#caseSkus').value });
     allWines = d.wines;
     openWinesAdmin();
     msg(`Wines saved: ${d.added} added, ${d.updated} changed, ${d.removed} removed`);
@@ -535,6 +612,8 @@ async function openEvent(eventId) {
     current = await orgApi('getEventAdmin', { eventId });
     order = current.wines.map(w => w.id);
     const fresh = !order.length;
+    const fromOrder = fresh && (current.orderedWines || []).filter(id => allWines.some(w => w.id === id));
+    if (fromOrder && fromOrder.length) order = fromOrder.slice();
     $('#evTitle').textContent = 'Tasting ' + String(current.date).slice(0, 10);
     renderStatus();
     $('#evPin').textContent = current.pin;
@@ -545,7 +624,8 @@ async function openEvent(eventId) {
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
     if (current.wines.length) loadStats(true);
     show('event');
-    msg(fresh ? 'Start by ticking the wines you are pouring, then press Save wines.' : '');
+    msg(fromOrder && fromOrder.length ? `Ticked the wines from your chapter's order (${fromOrder.join(', ')}). Check them, then press Save wines.`
+      : fresh ? 'Start by ticking the wines you are pouring, then press Save wines.' : '');
   } catch (e) { msg(e.message, true); }
 }
 

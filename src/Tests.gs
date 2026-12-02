@@ -26,3 +26,15 @@ function testPing() {
   const out = doPost({ postData: { contents: JSON.stringify({ action: 'ping' }) } });
   console.log(out.getContent());
 }
+
+/** DEV: pretend Shopify Flow sent an order from the admin's email (matches their chapter). Check the Orders tab. */
+function testShopifyOrder() {
+  const r = shopifyOrder({ secret: PROPS.getProperty('SHOPIFY_SECRET'), order: {
+    id: 'gid://shopify/Order/TEST' + Date.now(), name: '#TEST', email: CONFIG.ADMIN_EMAIL, customer: 'Test Customer',
+    createdAt: new Date().toISOString(), note: 'test order', discountCodes: [],
+    lineItems: [ { sku: 'NTPA', title: '2022 Some Chardonnay', quantity: 2 },
+                 { sku: '', title: 'NTPC – 2021 Some Pinot Noir', quantity: 1 },
+                 { sku: 'GIFTBAG', title: 'Gift bag', quantity: 1 },
+                 { sku: 'UPS', title: 'UPS Shipping', quantity: 1 } ] } });
+  console.log(JSON.stringify(r));
+}

@@ -47,6 +47,7 @@ function checkSetup() {
   if (!admin) warn('ADMIN_EMAIL not set. Add your email (the person who can manage every chapter).');
   else ok('ADMIN_EMAIL = ' + admin);
 
+  if (!props.SHOPIFY_SECRET) console.log('INFO: SHOPIFY_SECRET not set — Shopify wine orders are off. Run makeShopifySecret when setting up Flow.');
   const pageUrl = String(props.ORGANIZER_PAGE_URL || '').trim();
   if (!pageUrl) warn('ORGANIZER_PAGE_URL not set. Emails to new organizers won\'t include a sign-in link. Set it to the full organizer.html URL.');
   else if (!/^https?:\/\/.+organizer\.html$/.test(pageUrl)) warn('ORGANIZER_PAGE_URL should be the address of the organizer page, ending in organizer.html ' +

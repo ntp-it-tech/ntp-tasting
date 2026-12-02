@@ -5,7 +5,7 @@
 function listWines() {
   return readTable_('Wines').map(w => ({
     id: w.nationalWineId, name: w.name, producer: w.producer,
-    region: w.region, vintage: w.vintage, price: w.price,
+    region: w.region, vintage: w.vintage, price: w.price, shopifySku: w.shopifySku || '',
   }));
 }
 
@@ -15,12 +15,18 @@ function listWines() {
  * A row with a name is added or updated (slideObjectId is never touched). A row with no name removes
  * that wine, unless a tasting already uses it.
  */
+/** Admin: settings shown on Manage wines that aren't in the Wines tab. */
+function adminWineSettings(ctx) {
+  requireAdmin_(ctx);
+  return { caseSkus: PROPS.getProperty('SHOPIFY_CASE_SKUS') || '' };
+}
+
 function adminSaveWines(p, ctx) {
   requireAdmin_(ctx);
   const incoming = (p.wines || []).map(w => ({
     nationalWineId: String(w.id || '').trim().toUpperCase(),
     name: cleanText_(w.name, 120), producer: cleanText_(w.producer, 120), region: cleanText_(w.region, 120),
-    vintage: cleanText_(w.vintage, 10), price: cleanText_(w.price, 20),
+    vintage: cleanText_(w.vintage, 10), price: cleanText_(w.price, 20), shopifySku: cleanText_(w.shopifySku, 200),
   }));
   incoming.forEach(w => { if (!/^NTP[A-Z]$/.test(w.nationalWineId)) throw new AppError('Bad wine ID: ' + w.nationalWineId); });
   const counts = withLock_(() => {
@@ -37,14 +43,15 @@ function adminSaveWines(p, ctx) {
         return;
       }
       if (row) {
-        const fields = ['name', 'producer', 'region', 'vintage', 'price'];
+        const fields = ['name', 'producer', 'region', 'vintage', 'price', 'shopifySku'];
         if (fields.some(f => String(row[f]) !== w[f])) { updateRow_('Wines', row, w); updated++; }
       } else { appendRows_('Wines', [Object.assign({ slideObjectId: '' }, w)]); added++; }
     });
     if (remove.length) deleteRows_('Wines', r => remove.includes(r.nationalWineId));
     return { added, updated, removed: remove.length };
   });
-  return Object.assign({ saved: true, wines: listWines() }, counts);
+  if (p.caseSkus !== undefined) PROPS.setProperty('SHOPIFY_CASE_SKUS', splitSkus_(p.caseSkus).join(', '));
+  return Object.assign({ saved: true, wines: listWines(), caseSkus: PROPS.getProperty('SHOPIFY_CASE_SKUS') || '' }, counts);
 }
 
 function listEvents(ctx) {
@@ -167,6 +174,7 @@ function getEventAdmin(p, ctx) {
     (conditions[s.tasterId] = conditions[s.tasterId] || {})[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
   });
   return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status, isTest: isTestChapter_(ev.chapterId),
+           orderedWines: orderedWines_(ev.chapterId),
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)

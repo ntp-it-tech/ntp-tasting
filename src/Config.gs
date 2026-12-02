@@ -69,7 +69,7 @@ const SHEETS = {
   Chapters:      ['chapterId', 'name', 'accessLevel', 'active'],
   Organizers:    ['email', 'chapterId', 'name', 'active', 'requestedAt', 'approvedAt', 'note'],
   Sessions:      ['token', 'email', 'expires'],
-  Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId'],
+  Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId', 'shopifySku'],
   Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines'],
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
@@ -77,6 +77,8 @@ const SHEETS = {
   Scores:        ['eventId', 'nationalWineId', 'tasterId', 'score', 'timestamp', 'source', 'condition'],
   NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated', 'judgeN', 'judgeMean',
                   'medal', 'medalAvg', 'judgeMedal', 'judgeMedalAvg'],
+  Orders:        ['orderId', 'orderName', 'orderedAt', 'email', 'customerName', 'chapterId', 'matchedBy',
+                  'wines', 'otherItems', 'discountCodes', 'note', 'receivedAt'],
 };
 
 /** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */

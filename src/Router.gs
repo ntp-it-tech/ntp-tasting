@@ -23,6 +23,12 @@ const ACTIONS = {
   adminSaveOrganizer:   { fn: (p, ctx) => adminSaveOrganizer(p, ctx), auth: 'organizer' },
   adminDeleteOrganizer: { fn: (p, ctx) => adminDeleteOrganizer(p, ctx), auth: 'organizer' },
   adminSaveWines:       { fn: (p, ctx) => adminSaveWines(p, ctx),       auth: 'organizer' },
+  adminWineSettings:    { fn: (p, ctx) => adminWineSettings(ctx),       auth: 'organizer' },
+  adminListOrders:      { fn: (p, ctx) => adminListOrders(ctx),         auth: 'organizer' },
+  adminAssignOrder:     { fn: (p, ctx) => adminAssignOrder(p, ctx),     auth: 'organizer' },
+
+  // Shopify Flow → wine orders (checked by SHOPIFY_SECRET, see Shopify.gs)
+  shopifyOrder:         { fn: p => shopifyOrder(p),                     auth: 'public' },
 
   // Organizer actions
   listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },
