@@ -53,7 +53,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   (taster links built there start with 127.0.0.1 — only work on this Mac; for phones use the Mac's LAN IP or GitHub Pages)
 - After changing `src/`: Run Task → **Push + update DEV web app** (⇧⌘B). This pushes with --force and updates the existing deployment to a new version; /exec URL stays the same. Then hard-reload the page (⌘⇧R).
 - A plain `clasp push` alone does NOT change what the web app runs — the deployment is a frozen version.
-- After changing `docs/`: commit and `git push` (once GitHub Pages is set up); locally just reload.
+- After changing `docs/`: commit and `git push`; GitHub Pages updates the live site in about a minute. Locally just reload.
+- Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
 
 ## Wines
@@ -99,12 +100,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Not built yet (next steps, roughly in order)
 1. Full test of the tasting flow on DEV (create → wines → open → score → reveal → stats)
 2. Master slide deck + MASTER_DECK_ID + buildSlideMap; test the offline kit
-3. GitHub repo + GitHub Pages
-4. PROD project + PROD deployment ID in .vscode/tasks.json
-5. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
-6. Level-3 access: personal member links emailed from a roster
-7. Import of scores from old-style chapter spreadsheets, if needed
-8. Handoff guide for a non-developer successor ("Running NTP")
+3. PROD project + PROD deployment ID in .vscode/tasks.json
+4. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
+5. Level-3 access: personal member links emailed from a roster
+6. Import of scores from old-style chapter spreadsheets, if needed
+7. Handoff guide for a non-developer successor ("Running NTP")
 
 ## Conventions
 - Never hard-code IDs in code; use Script Properties.
