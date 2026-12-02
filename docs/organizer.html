@@ -151,6 +151,16 @@
       <div class="muted">Scoring one wine at a time? Use <b>Reveal this wine</b> above after each wine. Tasters see it within 15 seconds; revealed wines can't be re-scored.</div>
       <div id="stats"></div>
     </div>
+
+    <div class="card danger-zone">
+      <strong>Delete this tasting</strong>
+      <p class="muted" id="deleteHint"></p>
+      <div id="deleteConfirmBox" hidden>
+        <label for="deleteConfirm">Type the tasting date to confirm</label>
+        <input id="deleteConfirm" autocomplete="off">
+      </div>
+      <button class="danger" id="deleteEvent">Delete tasting</button>
+    </div>
   </section>
 
   <div id="msg"></div>
@@ -363,6 +373,31 @@ $('#create').onclick = async () => {
 };
 $('#back').onclick = loadEvents;
 
+// ---------- Delete tasting ----------
+function renderDelete() {
+  $('#deleteHint').textContent = current.isTest
+    ? 'Removes this test tasting completely: its wines, tasters and scores. This can\'t be undone.'
+    : 'Removes this tasting completely: its wines, tasters and every score, which also takes them out of the national results. This can\'t be undone.';
+  $('#deleteConfirmBox').hidden = !!current.isTest;
+  $('#deleteConfirm').value = '';
+  $('#deleteConfirm').placeholder = current.date;
+}
+$('#deleteEvent').onclick = async () => {
+  const n = current.tasters.length;
+  if (current.isTest) {
+    if (!confirm(`Delete the test tasting of ${current.date}${n ? ` and its ${n} taster(s)' scores` : ''}?`)) return;
+  } else if ($('#deleteConfirm').value.trim() !== current.date) {
+    $('#deleteConfirm').focus();
+    return msg(`Type the tasting date ${current.date} in the box to confirm`, true);
+  } else if (!confirm(`Permanently delete this ${current.date} tasting and all its scores? They will be removed from the national results.`)) return;
+  try {
+    const d = await orgApi('deleteEvent', { eventId: current.eventId, confirm: $('#deleteConfirm').value });
+    current = null;
+    await loadEvents();
+    msg(`Tasting deleted (${d.tasters} taster(s), ${d.scores} score(s))`);
+  } catch (e) { msg(e.message, true); }
+};
+
 async function openEvent(eventId) {
   try {
     current = await orgApi('getEventAdmin', { eventId });
@@ -374,6 +409,7 @@ async function openEvent(eventId) {
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
     $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
     renderQr();
+    renderDelete();
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
     if (current.wines.length) loadStats(true);
     show('event');

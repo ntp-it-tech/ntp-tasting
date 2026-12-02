@@ -128,7 +128,7 @@ function getEventAdmin(p, ctx) {
     (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score;
     (conditions[s.tasterId] = conditions[s.tasterId] || {})[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
   });
-  return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
+  return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status, isTest: isTestChapter_(ev.chapterId),
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
@@ -164,4 +164,26 @@ function joinEvent(p, ctx) {
 function posNum_(v) {
   if (typeof v === 'string' && /^[A-Z]$/i.test(v.trim())) return v.trim().toUpperCase().charCodeAt(0) - 64;
   return Number(v);
+}
+
+/**
+ * Delete a tasting and everything in it (Events, EventWines, Tasters, Scores), then refresh national stats.
+ * Test chapters: just confirm in the page. Real chapters: p.confirm must be the tasting date (yyyy-mm-dd).
+ */
+function deleteEvent(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const date = dateStr_(ev.date);
+  if (!isTestChapter_(ev.chapterId) && String(p.confirm || '').trim() !== date)
+    throw new AppError(`To delete this tasting, type its date exactly: ${date}`);
+  const id = ev.eventId;
+  const counts = withLock_(() => ({
+    scores:  deleteRows_('Scores',     r => r.eventId === id),
+    tasters: deleteRows_('Tasters',    r => r.eventId === id),
+    wines:   deleteRows_('EventWines', r => r.eventId === id),
+    events:  deleteRows_('Events',     r => r.eventId === id),
+  }));
+  CacheService.getScriptCache().remove('chap:' + id);
+  if (counts.scores) recomputeNationalStats();   // so its scores drop out of the national results now
+  console.log(`deleteEvent ${id} (${ev.chapterId}, ${date}) by ${ctx.organizer.email}: ${JSON.stringify(counts)}`);
+  return Object.assign({ deleted: true }, counts);
 }

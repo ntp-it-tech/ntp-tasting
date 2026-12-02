@@ -32,6 +32,7 @@ const ACTIONS = {
   setCurrentWine: { fn: (p, ctx) => setCurrentWine(p, ctx), auth: 'organizer' },
   setRevealed:   { fn: (p, ctx) => setRevealed(p, ctx),  auth: 'organizer' },
   newJoinLink:   { fn: (p, ctx) => newJoinLink(p, ctx),  auth: 'organizer' },
+  deleteEvent:   { fn: (p, ctx) => deleteEvent(p, ctx),  auth: 'organizer' },
   enterScores:   { fn: (p, ctx) => enterScores(p, ctx),  auth: 'organizer' },
   getKit:        { fn: (p, ctx) => getKit(p, ctx),       auth: 'organizer' },
   getEventAdmin: { fn: (p, ctx) => getEventAdmin(p, ctx), auth: 'organizer' },

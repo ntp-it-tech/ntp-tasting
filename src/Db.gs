@@ -83,11 +83,17 @@ function updateRow_(name, rowObj, changes) {
 }
 
 /** Delete rows matching predicate (bottom-up so row numbers stay valid). */
+/** Delete matching rows, bottom up, one call per run of adjacent rows. Returns how many were deleted. */
 function deleteRows_(name, predicate) {
   const sh = sheet_(name);
-  readTable_(name).filter(predicate).map(r => r._row)
-    .sort((a, b) => b - a)
-    .forEach(row => sh.deleteRow(row));
+  const rows = readTable_(name).filter(predicate).map(r => r._row).sort((a, b) => b - a);
+  for (let i = 0; i < rows.length; ) {
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1] === rows[j] - 1) j++;
+    sh.deleteRows(rows[j], j - i + 1);   // rows[j] is the top of this run
+    i = j + 1;
+  }
+  return rows.length;
 }
 
 /** Run fn while holding the script lock (prevents simultaneous writes colliding). */

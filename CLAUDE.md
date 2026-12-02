@@ -57,6 +57,9 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
 
+## Deleting a tasting
+- **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. Test chapters: a simple confirm. Real chapters: the organizer must type the tasting date (yyyy-mm-dd). Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.
+
 ## Wines
 - `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, start a new tasting with nothing ticked, tick the wines they pour (each ticked wine slots into standard order NTPA → NTPL), and can reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
 

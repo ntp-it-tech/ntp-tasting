@@ -119,3 +119,8 @@ button.copied { background: #e3f3e3; border-color: #2e7d32; color: #1b5e20; }
 @media (max-width: 560px) { .link-row { flex-direction: column; } .qr-small { width: 160px; } }
 
 .newChapterName { margin-top: 6px; border-color: #c77700; }
+
+/* Delete tasting */
+.danger-zone { border-color: #e0a0a8; }
+button.danger { background: #b00020; border-color: #b00020; color: #fff; }
+button.danger:hover { background: #8c0019; }
