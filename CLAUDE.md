@@ -44,8 +44,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/Organizers.gs`.
 
 ## Projects / IDs
-- DEV script ID: 1QkCOHt2NMwUumImrqXDAF-M0wCO_gobynt0LSSox9jA1c20VkSIXL8XE
-- DEV deployment ID: AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk
+- DEV script ID: in `dev/.clasp.json` (not committed — kept out of the public repo)
+- DEV deployment ID: AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk (public anyway: it is in the /exec URL in docs/js/config.js)
 - PROD: not created yet. Keep dev/prod split at least for the first year.
 
 ## Everyday workflow
