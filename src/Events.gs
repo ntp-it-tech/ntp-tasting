@@ -123,15 +123,17 @@ function eventWines_(eventId) {
 function getEventAdmin(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   // Existing scores, so the organizer grid shows what's saved (phone and paper).
-  const scores = {};
-  findRows_('Scores', s => s.eventId === ev.eventId)
-    .forEach(s => (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score);
+  const scores = {}, conditions = {};
+  findRows_('Scores', s => s.eventId === ev.eventId).forEach(s => {
+    (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score;
+    (conditions[s.tasterId] = conditions[s.tasterId] || {})[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
+  });
   return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
            tasters: findRows_('Tasters', t => t.eventId === ev.eventId)
                       .map(t => ({ tasterId: t.tasterId, displayName: t.displayName, isJudge: isTrue_(t.isJudge),
-                                   scores: scores[t.tasterId] || {} })) };
+                                   scores: scores[t.tasterId] || {}, conditions: conditions[t.tasterId] || {} })) };
 }
 
 /** Taster joins: returns their tasterId and the wine list (no answers revealed). */

@@ -77,7 +77,8 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
       td.name{width:30%;text-align:left}
     </style></head><body>
       <h1>${chapterName} — National Tasting</h1>
-      <p>${date} &nbsp;·&nbsp; Score each wine ${CONFIG.SCORE_MIN}–${CONFIG.SCORE_MAX}</p>
+      <p>${date} &nbsp;·&nbsp; Score each wine ${CONFIG.SCORE_MIN}–${CONFIG.SCORE_MAX}.
+         If a wine is faulty, also write the fault next to your score: ${CONFIG.CONDITIONS.slice(1).join(', ')}.</p>
       <table><tr><th>Taster (first name or seat)</th>${cols}</tr>
       ${Array(20).fill(blankRow).join('')}</table>
     </body></html>`;

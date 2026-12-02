@@ -64,6 +64,15 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Wine-by-wine reveal: in one-at-a-time mode the organizer presses **Reveal this wine** (the current wine only) before **Proceed to next wine**; Results table shows ✓ Revealed with **Hide** as undo. Stored in `Events.revealedWines` (comma list, reveal order). Phones get only revealed wines' names/stats (`getResults`), show them under "Revealed so far", and lock those wines; `submitScores` drops revealed wines. **Reveal all scores** (status `revealed`) reveals everything.
 - Organizer grid has a "Scored" count row per wine and "N taster(s) joined"; all live-updating every 10 s while open.
 
+## Medals (replace the median)
+- Ranges in `CONFIG.MEDALS`: Gold 17–20, Silver 15–16.99, Bronze 13–14.99, No Medal < 13.
+- A wine's medal = the range with the most scores (tie → higher medal); medal avg = average of only the scores in that range. Computed separately for tasters, judges and national (`NationalStats.medal/medalAvg/judgeMedal/judgeMedalAvg`). Rank is still by the taster average.
+
+## Wine condition (faults)
+- Each score carries a condition: Sound (default), Corked, Oxidized, VA, Reduced, Brett, Heat Damaged, Other — `CONFIG.CONDITIONS` in Config.gs and `WINE_CONDITIONS` in docs/js/api.js (keep in sync). Stored in `Scores.condition`; blank old rows read as Sound.
+- Phone: dropdown beside each score box. Organizer grid: small dropdown under each score, `tabindex=-1` so Tab still jumps score → score for fast paper entry. A condition is saved only together with a score.
+- Organizer results show a Faults column (counts of non-Sound, judges included); taster results show their own fault under their score. Faults don't change the stats. The paper score sheet asks tasters to write the fault next to the score.
+
 ## Certified Wine Judges
 - Tasters tick "I am an AWS Certified Wine Judge" when joining (`Tasters.isJudge`); organizers can set it per row in the grid (Judge column).
 - Chapter n/avg/median/SD/rank and the national avg are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.

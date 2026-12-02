@@ -8,7 +8,7 @@ function validScore_(v) {
   return v !== '' && v !== null && !isNaN(n) && n >= CONFIG.SCORE_MIN && n <= CONFIG.SCORE_MAX;
 }
 
-/** p.tasterId, p.scores = { NTPA: 17, NTPC: 15.5, ... } */
+/** p.tasterId, p.scores = { NTPA: 17, NTPC: 15.5, ... }, p.conditions = { NTPA: 'Corked', ... } (optional) */
 function submitScores(p, ctx) {
   const ev = ctx.taster.event;
   if (ev.status !== CONFIG.STATUS.OPEN) throw new AppError('Scoring is closed');
@@ -25,12 +25,12 @@ function submitScores(p, ctx) {
     if (!w || scores[w.id] === undefined) throw new AppError('Enter your score for ' + (w ? w.id : 'this wine'));
     scores = { [w.id]: scores[w.id] };
   }
-  return saveScores_(ev.eventId, [{ tasterId: p.tasterId, scores }], 'phone');
+  return saveScores_(ev.eventId, [{ tasterId: p.tasterId, scores, conditions: p.conditions }], 'phone');
 }
 
 /**
  * Organizer grid entry (paper score sheets, or live entry).
- * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', isJudge?: true, scores: { NTPA: 16, ... } }, ... ]
+ * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', isJudge?: true, scores: { NTPA: 16, ... }, conditions?: { NTPA: 'Corked' } }, ... ]
  */
 function enterScores(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
@@ -47,7 +47,7 @@ function enterScores(p, ctx) {
       id = match ? match.tasterId : 'T' + randomToken_(10);
       if (!match) newTasters.push({ eventId: ev.eventId, tasterId: id, displayName: name, memberId: '', isJudge: r.isJudge === true });
     }
-    return { tasterId: id, scores: r.scores || {} };
+    return { tasterId: id, scores: r.scores || {}, conditions: r.conditions };
   }).filter(Boolean);
 
   withLock_(() => {
@@ -64,7 +64,8 @@ function saveScores_(eventId, rows, source) {
   rows.forEach(r => Object.keys(r.scores).forEach(wineId => {
     if (allowedWines.has(wineId) && validScore_(r.scores[wineId])) {
       toWrite.push({ eventId, nationalWineId: wineId, tasterId: r.tasterId,
-                     score: Number(r.scores[wineId]), timestamp: now, source });
+                     score: Number(r.scores[wineId]), timestamp: now, source,
+                     condition: cleanCondition_((r.conditions || {})[wineId]) });
     }
   }));
   if (!toWrite.length) throw new AppError('No valid scores to save');
@@ -76,4 +77,10 @@ function saveScores_(eventId, rows, source) {
   });
   CacheService.getScriptCache().remove('chap:' + eventId);
   return { saved: toWrite.length };
+}
+
+/** A condition from the list (case-insensitive), else the default (Sound). */
+function cleanCondition_(v) {
+  const c = String(v || '').trim().toLowerCase();
+  return CONFIG.CONDITIONS.find(x => x.toLowerCase() === c) || CONFIG.CONDITIONS[0];
 }

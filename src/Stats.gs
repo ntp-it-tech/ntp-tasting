@@ -6,13 +6,33 @@
 
 function summarize_(nums) {
   const n = nums.length;
-  if (!n) return { n: 0, mean: null, median: null, stdev: null };
+  if (!n) return { n: 0, mean: null, median: null, stdev: null, medal: null, medalAvg: null, medalCounts: {} };
   const sorted = nums.slice().sort((a, b) => a - b);
   const mean = nums.reduce((a, b) => a + b, 0) / n;
   const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
   const stdev = n > 1 ? Math.sqrt(nums.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
   const r = x => Math.round(x * 100) / 100;
-  return { n, mean: r(mean), median: r(median), stdev: r(stdev) };
+  return Object.assign({ n, mean: r(mean), median: r(median), stdev: r(stdev) }, medal_(nums));
+}
+
+/** Which medal one score earns (see CONFIG.MEDALS). */
+function medalFor_(score) {
+  return CONFIG.MEDALS.find(m => score >= m.min).name;
+}
+
+/**
+ * Frequency medal: the medal range with the most scores wins (ties → higher medal),
+ * and medalAvg is the average of only the scores in that range.
+ */
+function medal_(nums) {
+  const groups = {};
+  CONFIG.MEDALS.forEach(m => groups[m.name] = []);
+  nums.forEach(x => groups[medalFor_(x)].push(x));
+  let best = null;
+  CONFIG.MEDALS.forEach(m => { if (!best || groups[m.name].length > groups[best].length) best = m.name; });
+  const g = groups[best];
+  const medalCounts = Object.fromEntries(CONFIG.MEDALS.map(m => [m.name, groups[m.name].length]));
+  return { medal: best, medalAvg: Math.round(g.reduce((a, b) => a + b, 0) / g.length * 100) / 100, medalCounts };
 }
 
 function chapterStats_(eventId) {
@@ -27,7 +47,11 @@ function chapterStats_(eventId) {
     const forWine = scores.filter(s => s.nationalWineId === w.id);
     const st = summarize_(forWine.filter(s => !judges.has(s.tasterId)).map(s => Number(s.score)));
     const judge = summarize_(forWine.filter(s => judges.has(s.tasterId)).map(s => Number(s.score)));
-    return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st, { judge });
+    // Faults reported (everyone, judges included): { Corked: 2, VA: 1 }. Sound / blank isn't counted.
+    const faults = {};
+    forWine.forEach(s => { const c = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
+                           if (c !== CONFIG.CONDITIONS[0]) faults[c] = (faults[c] || 0) + 1; });
+    return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st, { judge, faults });
   });
   // Rank by mean, highest first
   wines.slice().filter(w => w.mean !== null).sort((a, b) => b.mean - a.mean)
@@ -46,6 +70,8 @@ function nationalStats_() {
   if (hit) return JSON.parse(hit);
   const rows = readTable_('NationalStats').map(r => ({
     id: r.nationalWineId, n: r.n, mean: r.mean, median: r.median, stdev: r.stdev,
+    medal: r.medal || null, medalAvg: r.medalAvg === '' ? null : r.medalAvg,
+    judgeMedal: r.judgeMedal || null, judgeMedalAvg: r.judgeMedalAvg === '' ? null : r.judgeMedalAvg,
     judgeN: r.judgeN === '' ? 0 : r.judgeN, judgeMean: r.judgeMean === '' ? null : r.judgeMean,
   }));
   cache.put('national', JSON.stringify(rows), CONFIG.NATIONAL_STATS_CACHE_SECONDS);
@@ -64,7 +90,8 @@ function recomputeNationalStats() {
   const ids = [...new Set(Object.keys(byWine).concat(Object.keys(judgeByWine)))].sort();
   const rows = ids.map(id => {
     const st = summarize_(byWine[id] || []), j = summarize_(judgeByWine[id] || []);
-    return [id, st.n, st.mean ?? '', st.median ?? '', st.stdev ?? '', now, j.n, j.mean ?? ''];
+    return [id, st.n, st.mean ?? '', st.median ?? '', st.stdev ?? '', now, j.n, j.mean ?? '',
+            st.medal ?? '', st.medalAvg ?? '', j.medal ?? '', j.medalAvg ?? ''];
   });
   const sh = sheet_('NationalStats');
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SHEETS.NationalStats.length).clearContent();
@@ -75,11 +102,12 @@ function recomputeNationalStats() {
 /** Taster view: own scores always; chapter + national only after reveal. */
 function getResults(p, ctx) {
   const ev = ctx.taster.event;
-  const mine = findRows_('Scores', s => s.eventId === ev.eventId && s.tasterId === p.tasterId)
-    .reduce((o, s) => (o[s.nationalWineId] = s.score, o), {});
+  const myRows = findRows_('Scores', s => s.eventId === ev.eventId && s.tasterId === p.tasterId);
+  const mine = myRows.reduce((o, s) => (o[s.nationalWineId] = s.score, o), {});
+  const mineConditions = myRows.reduce((o, s) => (o[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0], o), {});
   const all = ev.status === CONFIG.STATUS.REVEALED;
   const revealed = all ? null : revealedIds_(ev);
-  const base = { status: ev.status, currentPosition: currentPos_(ev), mine, revealed: revealed || [] };
+  const base = { status: ev.status, currentPosition: currentPos_(ev), mine, mineConditions, revealed: revealed || [] };
   if (!all && !revealed.length) return base;
 
   // Only revealed wines' names and stats leave the server.

@@ -59,6 +59,12 @@ td.judge-cell input { width: auto; transform: scale(1.3); }
 .judge-col { background: #f5f0fa; }
 table.results th.num, table.results td.num { width: 1%; padding: 4px 5px; font-size: 14px; white-space: nowrap; }
 table.results th.num { font-size: 12px; line-height: 1.2; white-space: normal; min-width: 52px; }
+.medal { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; }
+.medal-gold { background: #b8901c; }
+.medal-silver { background: #8a9099; }
+.medal-bronze { background: #a5652e; }
+.medal-no-medal { background: #ddd; color: #555; }
+td.medal-cell { white-space: nowrap; }
 .notice { background: #fff3c4; border-color: #e8d48a; color: #5a4300; font-weight: 600; }
 .badge { display: inline-block; min-width: 1.4em; padding: 0 .45em; border-radius: 1em; background: #fff3c4; color: #5a4300; font-size: 14px; margin-left: 4px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 1em; font-size: 13px; border: 1px solid var(--line); }
@@ -77,3 +83,13 @@ table.results th.num { font-size: 12px; line-height: 1.2; white-space: normal; m
 button.busy { opacity: .7; cursor: progress; pointer-events: none; }
 /* Keep messages in view on long pages */
 #msg:not(:empty) { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line); }
+
+/* Wine condition dropdowns */
+select.cond { width: auto; padding: 8px; font-size: 16px; }
+select.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00; font-weight: 600; }
+#grid td.score-cell { white-space: nowrap; }
+#grid select.cond { display: block; width: 100%; margin-top: 3px; padding: 2px; font-size: 12px; border-radius: 4px; }
+.fault { color: #7a4a00; font-weight: 600; }
+
+/* Columns kept in the code but hidden for now (n, SD, Rank) — remove this rule to show them again */
+.hide-col { display: none; }

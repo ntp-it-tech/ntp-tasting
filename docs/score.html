@@ -97,6 +97,7 @@ async function join(displayName) {
     const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName, isJudge: state.isJudge === true }));
     Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax, current: d.currentPosition || null });
     state.pending = state.pending || {};
+    state.pendingCond = state.pendingCond || {};
     store.set(state);
     if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
     if (d.status === 'revealed') return loadResults();
@@ -119,11 +120,13 @@ function renderScores() {
       <div class="pos">${esc(w.id)}</div>
       <input type="number" inputmode="decimal" step="0.5" min="${state.min}" max="${state.max}"
              data-wine="${w.id}" value="${state.pending[w.id] ?? ''}">
+      ${conditionSelect(w.id, state.pendingCond[w.id])}
     </div>`).join('');
   document.querySelectorAll('[data-wine]').forEach(i => {
     i.oninput = validate;
     i.onchange = () => { if (!validate()) collect(); };
   });
+  document.querySelectorAll('#wineList [data-cond]').forEach(s => s.onchange = collect);
   validate();
 }
 
@@ -160,6 +163,8 @@ function collect() {
   document.querySelectorAll('#wineList [data-wine]').forEach(i => {
     if (i.value !== '' && !i.classList.contains('invalid')) state.pending[i.dataset.wine] = Number(i.value);
   });
+  state.pendingCond = state.pendingCond || {};
+  document.querySelectorAll('#wineList [data-cond]').forEach(s => state.pendingCond[s.dataset.cond] = s.value);
   store.set(state);
 }
 
@@ -169,7 +174,7 @@ async function send() {
   if (cw && state.pending[cw.id] === undefined) return saveNote('Enter your score for ' + cw.id, true);
   try {
     saveNote('Saving…');
-    const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending }));
+    const d = await api('submitScores', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, scores: state.pending, conditions: state.pendingCond || {} }));
     saveNote(`Saved ${d.saved} score(s). You can change them until scoring closes.`);
   } catch (err) {
     if (/closed/i.test(err.message)) { applyStatus('closed'); return saveNote(''); }
@@ -188,8 +193,10 @@ function applyStatus(status) {
   const closed = status !== 'open';
   const cw = currentWine();
   const shown = state.revealed || [];
-  document.querySelectorAll('#wineList input').forEach(i =>
-    i.disabled = closed || (cw && i.dataset.wine !== cw.id) || shown.includes(i.dataset.wine));
+  document.querySelectorAll('#wineList input, #wineList select').forEach(i => {
+    const id = i.dataset.wine || i.dataset.cond;
+    i.disabled = closed || (cw && id !== cw.id) || shown.includes(id);
+  });
   $('#saveBtn').hidden = closed;
   updateSaveBtn();
   $('#closedNote').hidden = !closed;
@@ -246,14 +253,15 @@ function resultsTable(d) {
     const n = nat[w.id] || {};
     return `<tr><td><b class="wine-id">${esc(w.id)}</b></td>
       <td style="text-align:left">${esc(w.name || '')}<br><span class="muted">${esc(w.producer || '')} ${esc(w.vintage || '')}</span></td>
-      <td class="num">${val(d.mine[w.id])}</td><td class="num">${val(w.rank)}</td>
-      <td class="num">${val(w.mean)}</td><td class="num judge-col">${val(w.judge && w.judge.mean)}</td>
-      <td class="num">${val(n.mean)}</td><td class="num judge-col">${val(n.judgeMean)}</td></tr>`;
+      <td class="num">${num1(d.mine[w.id])}${(d.mineConditions || {})[w.id] && d.mineConditions[w.id] !== WINE_CONDITIONS[0] ? `<br><span class="fault">${esc(d.mineConditions[w.id])}</span>` : ''}</td><td class="num hide-col">${val(w.rank)}</td><td class="medal-cell">${medalBadge(w.medal, w.medalAvg)}</td>
+      <td class="num">${num1(w.mean)}</td><td class="num judge-col">${num1(w.judge && w.judge.mean)}</td>
+      <td class="num">${num1(n.mean)}</td><td class="num judge-col">${num1(n.judgeMean)}</td></tr>`;
   }).join('');
-  return `<div style="overflow-x:auto"><table class="results"><tr><th></th><th>Wine</th><th class="num">You</th><th class="num">Rank</th>
+  return `<div style="overflow-x:auto"><table class="results"><tr><th></th><th>Wine</th><th class="num">You</th><th class="num hide-col">Rank</th><th class="num">Medal</th>
       <th class="num">Chapter<br>avg</th><th class="num judge-col">Wine Judge<br>avg</th>
       <th class="num">National<br>avg</th><th class="num judge-col">Wine Judge<br>national avg</th></tr>${rows}</table></div>
-    <p class="muted">Rank and the chapter and national averages are for tasters. Certified Wine Judges are in the shaded columns.</p>`;
+    <p class="muted">Medal = the range most tasters scored in (Gold 17–20, Silver 15–16.99, Bronze 13–14.99), with the average of those scores.
+      Medal and the chapter and national averages are for tasters. Certified Wine Judges are in the shaded columns.</p>`;
 }
 
 function renderResults(d) {

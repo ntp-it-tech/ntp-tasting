@@ -17,7 +17,8 @@ function seedTestData() {
 
 /** Quick check of the stats math. */
 function testSummarize() {
-  console.log(JSON.stringify(summarize_([15, 16, 17, 18])));  // mean 16.5, median 16.5
+  console.log(JSON.stringify(summarize_([15, 16, 17, 18])));        // 2 Silver, 2 Gold → tie → Gold, medalAvg 17.5
+  console.log(JSON.stringify(summarize_([12, 14, 15, 15.5, 16, 18]))); // 3 Silver → Silver, medalAvg 15.5
 }
 
 /** Simulates a doPost call from the editor without a browser. */

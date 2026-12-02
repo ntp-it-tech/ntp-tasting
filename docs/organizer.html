@@ -122,6 +122,7 @@
     <div class="card">
       <strong>Enter scores</strong> <span class="muted">(from paper sheets, or live)</span>
       <div><span id="scoredCount"></span> <span class="muted" id="liveNote"></span></div>
+      <p class="hint">Under each score is the wine's condition (Sound unless changed). Tab jumps from score to score, so paper entry stays quick. Click a dropdown only when a taster marked a fault.</p>
       <div style="overflow-x:auto"><table id="grid"></table></div>
       <button class="secondary" id="addRow">Add taster</button>
       <p class="range-error" id="gridError" hidden></p>
@@ -484,7 +485,7 @@ function gridRow(t) {
   return `<tr data-taster="${t ? esc(t.tasterId) : ''}">
       <td><input value="${t ? esc(t.displayName) : ''}" class="tname"></td>
       <td class="judge-cell"><input type="checkbox" class="tjudge" title="AWS Certified Wine Judge" ${t && t.isJudge ? 'checked' : ''}></td>
-      ${current.wines.map(x => `<td><input type="number" step="0.5" data-wine="${esc(x.id)}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}"></td>`).join('')}</tr>`;
+      ${current.wines.map(x => `<td class="score-cell"><input type="number" step="0.5" data-wine="${esc(x.id)}" value="${t && t.scores[x.id] !== undefined ? t.scores[x.id] : ''}">${conditionSelect(x.id, t && t.conditions && t.conditions[x.id], 'tabindex="-1"')}</td>`).join('')}</tr>`;
 }
 
 function renderGrid(extraRows = 0) {
@@ -516,6 +517,7 @@ function renderCount() {
 // Never redraw the grid while the organizer is typing in it (would lose their entries).
 let gridDirty = false;
 $('#grid').addEventListener('input', () => { validateGrid(); if (!gridDirty) { gridDirty = true; renderCount(); } });
+$('#grid').addEventListener('change', e => { if (e.target.matches('select.cond') && !gridDirty) { gridDirty = true; renderCount(); } });
 
 function validateGrid() {
   const min = current.scoreMin ?? 0, max = current.scoreMax ?? 20;
@@ -545,10 +547,11 @@ $('#addRow').onclick = () => { const r = document.createElement('tbody');
 $('#saveGrid').onclick = async () => {
   if (validateGrid()) return;
   const rows = [...document.querySelectorAll('#grid tr[data-taster]')].map(tr => {
-    const scores = {};
+    const scores = {}, conditions = {};
     tr.querySelectorAll('[data-wine]').forEach(i => { if (i.value !== '') scores[i.dataset.wine] = Number(i.value); });
+    tr.querySelectorAll('[data-cond]').forEach(s => { if (scores[s.dataset.cond] !== undefined) conditions[s.dataset.cond] = s.value; });
     return { tasterId: tr.dataset.taster || undefined, displayName: tr.querySelector('.tname').value.trim(),
-             isJudge: tr.querySelector('.tjudge').checked, scores };
+             isJudge: tr.querySelector('.tjudge').checked, scores, conditions };
   }).filter(r => Object.keys(r.scores).length);
   try { const d = await orgApi('enterScores', { eventId: current.eventId, rows }); msg(`Saved ${d.saved} score(s)`);
         await openEvent(current.eventId); }
@@ -576,13 +579,17 @@ async function loadStats(quiet) {
     const revealCell = w => all ? '<span class="revealed">✓ Revealed</span>'
       : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
       : '<span class="muted">Hidden</span>';
-    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th>n</th><th>Avg</th><th>Median</th><th>SD</th><th>Rank</th><th class="judge-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge SD</th><th>National avg</th><th class="judge-col">Wine Judge national avg</th><th>Tasters</th></tr>
-      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td>${w.n}</td>
-      <td>${w.mean ?? '–'}</td><td>${w.median ?? '–'}</td><td>${w.stdev ?? '–'}</td><td>${w.rank ?? '–'}</td>
-      <td class="judge-col">${w.judge ? w.judge.n : 0}</td><td class="judge-col">${(w.judge && w.judge.mean) ?? '–'}</td><td class="judge-col">${w.judge && w.judge.n ? w.judge.stdev : '–'}</td>
-      <td>${nat[w.id] && nat[w.id].mean !== '' ? nat[w.id].mean : '–'}</td><td class="judge-col">${nat[w.id] && nat[w.id].judgeMean != null ? nat[w.id].judgeMean : '–'}</td>
+    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th class="hide-col">n</th><th>Avg</th><th>Medal (avg)</th><th class="hide-col">SD</th><th class="hide-col">Rank</th><th class="judge-col hide-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge medal</th><th class="judge-col hide-col">Wine Judge SD</th><th>National avg</th><th>National medal</th><th class="judge-col">Wine Judge national avg</th><th class="judge-col">Wine Judge national medal</th><th>Faults</th><th>Tasters</th></tr>
+      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td class="hide-col">${w.n}</td>
+      <td>${num1(w.mean)}</td><td class="medal-cell">${medalBadge(w.medal, w.medalAvg)}</td><td class="hide-col">${num1(w.stdev)}</td><td class="hide-col">${w.rank ?? '–'}</td>
+      <td class="judge-col hide-col">${w.judge ? w.judge.n : 0}</td><td class="judge-col">${num1(w.judge && w.judge.mean)}</td>
+      <td class="judge-col medal-cell">${w.judge ? medalBadge(w.judge.medal, w.judge.medalAvg) : '–'}</td><td class="judge-col hide-col">${w.judge && w.judge.n ? num1(w.judge.stdev) : '–'}</td>
+      <td>${num1(nat[w.id] && nat[w.id].mean)}</td><td class="medal-cell">${nat[w.id] ? medalBadge(nat[w.id].medal, nat[w.id].medalAvg) : '–'}</td>
+      <td class="judge-col">${num1(nat[w.id] && nat[w.id].judgeMean)}</td>
+      <td class="judge-col medal-cell">${nat[w.id] ? medalBadge(nat[w.id].judgeMedal, nat[w.id].judgeMedalAvg) : '–'}</td>
+      <td class="${Object.keys(w.faults || {}).length ? 'fault' : ''}">${faultText(w.faults)}</td>
       <td>${revealCell(w)}</td></tr>`).join('')}</table></div>
-      <p class="muted">n, Avg, Median, SD and Rank are tasters only. Certified Wine Judges are in the shaded columns. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
+      <p class="muted">Medal = the range with the most scores (Gold 17–20, Silver 15–16.99, Bronze 13–14.99); the number is the average of only those scores. Avg and Medal are tasters only. Certified Wine Judges are in the shaded columns. Faults = how many people (judges included) marked the wine as not Sound. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
   } catch (e) { if (!quiet) msg(e.message, true); }
 }
 

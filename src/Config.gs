@@ -24,6 +24,20 @@ const CONFIG = {
   SCORE_MIN: 0,
   SCORE_MAX: 20,
 
+  // Wine condition, picked per taster per wine (phone dropdown + organizer grid). First = default.
+  // Keep in sync with WINE_CONDITIONS in docs/js/api.js.
+  CONDITIONS: ['Sound', 'Corked', 'Oxidized', 'VA', 'Reduced', 'Brett', 'Heat Damaged', 'Other'],
+
+  // Medal ranges, highest first. A score gets the first medal whose `min` it reaches.
+  // A wine's medal = the range with the most scores (ties → the higher medal);
+  // its medal average = the average of only the scores in that range.
+  MEDALS: [
+    { name: 'Gold',     min: 17 },     // 17.0 – 20.0
+    { name: 'Silver',   min: 15 },     // 15.0 – 16.99
+    { name: 'Bronze',   min: 13 },     // 13.0 – 14.99
+    { name: 'No Medal', min: -Infinity }, // below 13
+  ],
+
   // Organizer sign-in
   CODE_TTL_SECONDS: 10 * 60,        // emailed code valid 10 minutes
   SESSION_DAYS: 30,                 // organizer stays signed in 30 days
@@ -59,8 +73,9 @@ const SHEETS = {
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
   Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId', 'isJudge'],
-  Scores:        ['eventId', 'nationalWineId', 'tasterId', 'score', 'timestamp', 'source'],
-  NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated', 'judgeN', 'judgeMean'],
+  Scores:        ['eventId', 'nationalWineId', 'tasterId', 'score', 'timestamp', 'source', 'condition'],
+  NationalStats: ['nationalWineId', 'n', 'mean', 'median', 'stdev', 'updated', 'judgeN', 'judgeMean',
+                  'medal', 'medalAvg', 'judgeMedal', 'judgeMedalAvg'],
 };
 
 /** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */

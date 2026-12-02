@@ -99,6 +99,39 @@ function downloadBase64(filename, base64, mime = 'application/pdf') {
 
 const $ = sel => document.querySelector(sel);
 
+/** Medal badge + medal average, e.g. "Gold 17.5". Empty → "–". */
+/** Numbers shown to people: at most 1 decimal place (17.25 → 17.3, 17 → 17). Blank → '–'. */
+function num1(v) {
+  if (v === null || v === undefined || v === '') return '–';
+  const n = Number(v);
+  return isNaN(n) ? esc(v) : String(Math.round(n * 10) / 10);
+}
+
+function medalBadge(medal, avg) {
+  if (!medal) return '–';
+  const cls = String(medal).toLowerCase().replace(/\s+/g, '-');
+  return `<span class="medal medal-${cls}">${esc(medal)}</span>${avg !== null && avg !== undefined && avg !== '' ? ' ' + num1(avg) : ''}`;
+}
+
+// Wine condition per taster per wine. First = default. Keep in sync with CONFIG.CONDITIONS in src/Config.gs.
+const WINE_CONDITIONS = ['Sound', 'Corked', 'Oxidized', 'VA', 'Reduced', 'Brett', 'Heat Damaged', 'Other'];
+
+/** <select> of wine conditions. Anything other than Sound is highlighted (class "faulty"). */
+function conditionSelect(wineId, value, extra = '') {
+  const v = WINE_CONDITIONS.includes(value) ? value : WINE_CONDITIONS[0];
+  return `<select class="cond${v !== WINE_CONDITIONS[0] ? ' faulty' : ''}" data-cond="${esc(wineId)}" title="Wine condition" ${extra}>` +
+    WINE_CONDITIONS.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('') + '</select>';
+}
+document.addEventListener('change', e => {
+  if (e.target.matches && e.target.matches('select.cond')) e.target.classList.toggle('faulty', e.target.value !== WINE_CONDITIONS[0]);
+});
+
+/** Fault counts → "Corked 2, VA 1" (or '–'). */
+function faultText(faults) {
+  const f = Object.entries(faults || {});
+  return f.length ? f.map(([k, n]) => `${esc(k)} ${n}`).join(', ') : '–';
+}
+
 /** Score boxes: mark out-of-range values red. Returns how many are bad. Empty boxes are fine. */
 function checkScoreInputs(inputs, min, max) {
   let bad = 0;
