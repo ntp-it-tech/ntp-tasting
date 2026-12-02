@@ -67,6 +67,17 @@
     <p class="hint">Enter the National Tasting wines for the season. Organizers see them as soon as you save.
       Leave a name empty to remove a wine (only possible before any tasting uses it).
       Changing a wine later changes it in every tasting of this season.</p>
+    <details class="card import-box" id="wineImport">
+      <summary><strong>Import from a spreadsheet</strong></summary>
+      <p class="muted">In Google Sheets or Excel, select the wine rows (with the header row, if there is one) and copy, then paste below.
+        Or choose a CSV file. Recognised headers: ID, Wine / Name, Producer / Winery, Region / Appellation, Vintage / Year, Price.
+        With no headers, columns are read as ID, Name, Producer, Region, Vintage, Price — or, if the first column isn't an NTP ID,
+        as Name, Producer, Region, Vintage, Price in order NTPA, NTPB, …</p>
+      <textarea id="wineImportText" rows="6" placeholder="Paste spreadsheet cells here"></textarea>
+      <label for="wineImportFile">…or a CSV file</label>
+      <input type="file" id="wineImportFile" accept=".csv,.tsv,.txt,text/csv">
+      <button class="secondary" id="wineImportBtn">Fill the table</button>
+    </details>
     <div style="overflow-x:auto"><table id="winesGrid" class="wines-grid"></table></div>
     <button class="secondary" id="addWineRow">Add another wine</button>
     <button id="saveWines">Save wines</button>
@@ -277,6 +288,73 @@ $('#addWineRow').onclick = () => {
   const t = document.createElement('tbody'); t.innerHTML = wineRow(next);
   $('#winesGrid').appendChild(t.firstElementChild);
 };
+// --- Import: pasted cells (tab-separated) or a CSV file → fill the table for review (not saved yet) ---
+/** Split delimited text into rows of cells; handles "quoted, cells" and "" escapes. */
+function parseDelimited(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const d = first.includes('\t') ? '\t' : first.includes(';') && !first.includes(',') ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"' && cell === '') q = true;
+    else if (c === d) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x));
+}
+const IMPORT_HEADERS = {
+  id: /^(id|wine ?id|national ?wine ?id|nationalwineid|code|ntp|ntp ?id|#)$/,
+  name: /^(name|wine|wine ?name|label)$/,
+  producer: /^(producer|winery|maker|estate)$/,
+  region: /^(region|appellation|origin|area|ava)$/,
+  vintage: /^(vintage|year)$/,
+  price: /^(price|cost|retail|\$|price ?\(.*\))$/,
+};
+const isNtpId = v => /^ntp[a-z]$/i.test(String(v).trim());
+function winesFromRows(rows) {
+  if (!rows.length) return [];
+  const head = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9$# ()]/g, '').trim());
+  const map = {};
+  head.forEach((h, i) => { for (const [f, re] of Object.entries(IMPORT_HEADERS)) if (map[f] === undefined && re.test(h)) map[f] = i; });
+  let body = rows;
+  if (Object.keys(map).length >= 2 && map.name !== undefined) body = rows.slice(1);   // header row found
+  else if (rows.every(r => isNtpId(r[0]))) Object.assign(map, { id: 0, name: 1, producer: 2, region: 3, vintage: 4, price: 5 });
+  else Object.assign(map, { name: 0, producer: 1, region: 2, vintage: 3, price: 4 });
+  return body.map((r, i) => {
+    const w = {};
+    WINE_FIELDS.forEach(([f]) => w[f] = map[f] !== undefined ? (r[map[f]] || '') : '');
+    const id = map.id !== undefined ? String(r[map.id] || '').trim().toUpperCase() : '';
+    w.id = isNtpId(id) ? id : 'NTP' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i];
+    return w;
+  }).filter(w => w.name);
+}
+async function runWineImport() {
+  const f = $('#wineImportFile').files[0];
+  const text = f ? await f.text() : $('#wineImportText').value;
+  if (!text.trim()) return msg('Paste some cells or choose a CSV file first', true);
+  const wines = winesFromRows(parseDelimited(text));
+  if (!wines.length) return msg('No wines found — is there a Name/Wine column?', true);
+  wines.forEach(w => {
+    let tr = document.querySelector(`#winesGrid [data-wine-id="${CSS.escape(w.id)}"]`);
+    if (!tr) { const t = document.createElement('tbody'); t.innerHTML = wineRow(w.id); tr = t.firstElementChild; $('#winesGrid').appendChild(tr); }
+    WINE_FIELDS.forEach(([fld]) => tr.querySelector(`[data-f="${fld}"]`).value = w[fld]);
+    tr.classList.add('imported');
+  });
+  $('#wineImportText').value = ''; $('#wineImportFile').value = '';
+  $('#wineImport').open = false;
+  msg(`${wines.length} wine(s) filled in (${wines.map(w => w.id).join(', ')}). Check them, then press Save wines.`);
+}
+$('#wineImportBtn').onclick = () => runWineImport().catch(e => msg(e.message, true));
+
 $('#saveWines').onclick = async () => {
   const wines = [...document.querySelectorAll('#winesGrid [data-wine-id]')].map(tr => {
     const w = { id: tr.dataset.wineId };

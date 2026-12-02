@@ -131,3 +131,7 @@ button.danger:hover { background: #8c0019; }
 .wines-grid .wf-name { min-width: 200px; }
 .wines-grid .wf-producer, .wines-grid .wf-region { min-width: 140px; }
 .wines-grid .wf-vintage, .wines-grid .wf-price { width: 80px; }
+
+.import-box summary { cursor: pointer; }
+.import-box textarea { width: 100%; font-family: Menlo, monospace; font-size: 13px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.wines-grid tr.imported td { background: #fff8e1; }
