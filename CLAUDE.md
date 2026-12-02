@@ -36,6 +36,13 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
 - `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
 
+## Admin
+- Exactly one admin: the email in Script Property **`ADMIN_EMAIL`** (now ntp-it@americanwinesociety.net; case doesn't matter). `isAdminEmail_` in Auth.gs; `me`/`verifyCode` return `isAdmin`, and admin actions call `requireAdmin_`.
+- The admin signs in like any organizer (email + code), so they also need an **active Organizers row** with a valid chapterId.
+- Admin-only on the organizer page: **Manage organizers** (approve/reject requests, add, change chapter, deactivate, remove; `#admin`), **Manage wines** (incl. spreadsheet import, Shopify SKUs, full-case SKUs), **Wine orders** (Shopify). The admin can also open any chapter's tastings (`requireOwnEvent_`).
+- Admin gets the "Organizer request" emails.
+- Handing over: change `ADMIN_EMAIL` to the new person's address, make sure they have an active Organizers row, and have them sign out and in again. Set `ADMIN_EMAIL` separately in the PROD project.
+
 ## Organizer registration
 - Anyone can click **Request organizer access** on the sign-in page → Organizers row with `active` FALSE, email to ADMIN_EMAIL.
 - Admin (signed in as ADMIN_EMAIL; must also have an active Organizers row) approves in **Manage organizers** on the organizer page (`organizer.html#admin`) → organizer emailed at once. Or tick `active` in the sheet → `processApprovals` trigger emails them within 10 min.
