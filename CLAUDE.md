@@ -17,6 +17,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Auth.gs` organizer code sign-in + sessions; taster access (event token + PIN, or member token)
   - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
+  - `Season.gs` startNewSeason (yearly fresh master sheet)
   - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
 - `dev/.clasp.json` and `prod/.clasp.json` both use `rootDir: ../src`. `prod/.claspignore` excludes Tests.gs.
 - Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
@@ -56,6 +57,12 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - After changing `docs/`: commit and `git push`; GitHub Pages updates the live site in about a minute. Locally just reload.
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
+
+## New season (once a year)
+- One master sheet per season. After the last tasting of the season, run **`startNewSeason`** in the Apps Script editor (`src/Season.gs`). It refuses while any tasting is open (`startNewSeasonForce` overrides).
+- It copies the master to "NTP tasting Master <next year>", keeps Chapters, Organizers and Members, empties everything else (incl. Wines and Sessions), saves the old ID as Script Property `ARCHIVE_<year>` and switches `MASTER_SPREADSHEET_ID` to the copy. The old sheet is the untouched archive. Undo = put the old ID back.
+- The copy lands in the root of ntp-it's My Drive and isn't shared; the log lists next steps.
+- Then enter the new wines: organizer page → **Manage wines** (admin only, `adminSaveWines`) — rows NTPA–NTPL, name/producer/region/vintage/price; empty name removes a wine unless a tasting uses it; slideObjectId is left for `buildSlideMap`. Or type into the Wines tab directly.
 
 ## Deleting a tasting
 - **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. Test chapters: a simple confirm. Real chapters: the organizer must type the tasting date (yyyy-mm-dd). Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.

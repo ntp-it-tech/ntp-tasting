@@ -9,6 +9,44 @@ function listWines() {
   }));
 }
 
+/**
+ * Admin: save the season's wines from the web form.
+ * p.wines = [ { id: 'NTPA', name, producer, region, vintage, price }, ... ]
+ * A row with a name is added or updated (slideObjectId is never touched). A row with no name removes
+ * that wine, unless a tasting already uses it.
+ */
+function adminSaveWines(p, ctx) {
+  requireAdmin_(ctx);
+  const incoming = (p.wines || []).map(w => ({
+    nationalWineId: String(w.id || '').trim().toUpperCase(),
+    name: cleanText_(w.name, 120), producer: cleanText_(w.producer, 120), region: cleanText_(w.region, 120),
+    vintage: cleanText_(w.vintage, 10), price: cleanText_(w.price, 20),
+  }));
+  incoming.forEach(w => { if (!/^NTP[A-Z]$/.test(w.nationalWineId)) throw new AppError('Bad wine ID: ' + w.nationalWineId); });
+  const counts = withLock_(() => {
+    const existing = readTable_('Wines');
+    const used = new Set(readTable_('EventWines').map(r => r.nationalWineId));
+    let added = 0, updated = 0;
+    const remove = [];
+    incoming.forEach(w => {
+      const row = existing.find(r => String(r.nationalWineId).toUpperCase() === w.nationalWineId);
+      if (!w.name) {
+        if (!row) return;
+        if (used.has(row.nationalWineId)) throw new AppError(`${w.nationalWineId} is already used in a tasting, so it can't be removed. Change its details instead.`);
+        remove.push(row.nationalWineId);
+        return;
+      }
+      if (row) {
+        const fields = ['name', 'producer', 'region', 'vintage', 'price'];
+        if (fields.some(f => String(row[f]) !== w[f])) { updateRow_('Wines', row, w); updated++; }
+      } else { appendRows_('Wines', [Object.assign({ slideObjectId: '' }, w)]); added++; }
+    });
+    if (remove.length) deleteRows_('Wines', r => remove.includes(r.nationalWineId));
+    return { added, updated, removed: remove.length };
+  });
+  return Object.assign({ saved: true, wines: listWines() }, counts);
+}
+
 function listEvents(ctx) {
   return findRows_('Events', e => e.chapterId === ctx.organizer.chapterId)
     .map(e => ({ eventId: e.eventId, date: dateStr_(e.date), status: e.status }))

@@ -22,6 +22,7 @@ const ACTIONS = {
   adminListOrganizers:  { fn: (p, ctx) => adminListOrganizers(ctx),   auth: 'organizer' },
   adminSaveOrganizer:   { fn: (p, ctx) => adminSaveOrganizer(p, ctx), auth: 'organizer' },
   adminDeleteOrganizer: { fn: (p, ctx) => adminDeleteOrganizer(p, ctx), auth: 'organizer' },
+  adminSaveWines:       { fn: (p, ctx) => adminSaveWines(p, ctx),       auth: 'organizer' },
 
   // Organizer actions
   listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },

@@ -60,6 +60,18 @@
     <div id="orgList"></div>
   </section>
 
+  <!-- Admin: this season's wines -->
+  <section id="winesAdmin" data-view hidden>
+    <button class="secondary" id="winesBack">← All tastings</button>
+    <h2>This season's wines</h2>
+    <p class="hint">Enter the National Tasting wines for the season. Organizers see them as soon as you save.
+      Leave a name empty to remove a wine (only possible before any tasting uses it).
+      Changing a wine later changes it in every tasting of this season.</p>
+    <div style="overflow-x:auto"><table id="winesGrid" class="wines-grid"></table></div>
+    <button class="secondary" id="addWineRow">Add another wine</button>
+    <button id="saveWines">Save wines</button>
+  </section>
+
   <!-- Events list -->
   <section id="events" data-view hidden>
     <h2>Your tastings</h2>
@@ -68,6 +80,7 @@
     <input id="newDate" type="date">
     <button id="create">Create tasting</button>
     <button class="secondary" id="manageOrgs" hidden>Manage organizers <span id="pendingBadge"></span></button>
+    <button class="secondary" id="manageWines" hidden>Manage wines</button>
     <button class="secondary" id="signout">Sign out</button>
   </section>
 
@@ -202,6 +215,7 @@ async function start() {
     Session.set(Object.assign(s, me)); allWines = wines;
     $('#who').textContent = `${me.chapterName} — ${me.name || me.email}`;
     $('#manageOrgs').hidden = !me.isAdmin;
+    $('#manageWines').hidden = !me.isAdmin;
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
   }
@@ -238,6 +252,46 @@ let adminData = { organizers: [], chapters: [] };
 const NEW_TEST = '__NEW_TEST__';   // = CONFIG.NEW_TEST_CHAPTER on the server
 const NEW_CHAPTER = '__NEW_CHAPTER__';   // = CONFIG.NEW_CHAPTER on the server
 $('#manageOrgs').onclick = () => openAdmin();
+
+// ---------- Admin: wines ----------
+const WINE_FIELDS = [['name', 'Wine name'], ['producer', 'Producer'], ['region', 'Region'], ['vintage', 'Vintage'], ['price', 'Price']];
+function wineRow(id, w = {}) {
+  return `<tr data-wine-id="${esc(id)}"><td><b class="wine-id">${esc(id)}</b></td>` +
+    WINE_FIELDS.map(([f, label]) => `<td><input data-f="${f}" class="wf-${f}" placeholder="${label}" value="${esc(w[f] ?? '')}"></td>`).join('') + '</tr>';
+}
+function openWinesAdmin() {
+  const byId = Object.fromEntries(allWines.map(w => [w.id, w]));
+  const ids = 'ABCDEFGHIJKL'.split('').map(c => 'NTP' + c);
+  allWines.forEach(w => { if (!ids.includes(w.id)) ids.push(w.id); });
+  ids.sort();
+  $('#winesGrid').innerHTML = '<tr><th>ID</th>' + WINE_FIELDS.map(([, l]) => `<th>${l}</th>`).join('') + '</tr>' +
+    ids.map(id => wineRow(id, byId[id])).join('');
+  show('winesAdmin'); msg('');
+}
+$('#manageWines').onclick = openWinesAdmin;
+$('#winesBack').onclick = loadEvents;
+$('#addWineRow').onclick = () => {
+  const used = [...document.querySelectorAll('#winesGrid [data-wine-id]')].map(r => r.dataset.wineId);
+  const next = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => 'NTP' + c).find(id => !used.includes(id));
+  if (!next) return msg('No more wine IDs available', true);
+  const t = document.createElement('tbody'); t.innerHTML = wineRow(next);
+  $('#winesGrid').appendChild(t.firstElementChild);
+};
+$('#saveWines').onclick = async () => {
+  const wines = [...document.querySelectorAll('#winesGrid [data-wine-id]')].map(tr => {
+    const w = { id: tr.dataset.wineId };
+    tr.querySelectorAll('[data-f]').forEach(i => w[i.dataset.f] = i.value.trim());
+    return w;
+  });
+  const missingName = wines.find(w => !w.name && WINE_FIELDS.some(([f]) => f !== 'name' && w[f]));
+  if (missingName) return msg(`${missingName.id} needs a wine name (or clear the whole row)`, true);
+  try {
+    const d = await orgApi('adminSaveWines', { wines });
+    allWines = d.wines;
+    openWinesAdmin();
+    msg(`Wines saved: ${d.added} added, ${d.updated} changed, ${d.removed} removed`);
+  } catch (e) { msg(e.message, true); }
+};
 $('#adminBack').onclick = () => { history.replaceState(null, '', location.pathname); loadEvents(); refreshPendingBadge(); };
 $('#orgFilter').oninput = renderOrgList;
 
