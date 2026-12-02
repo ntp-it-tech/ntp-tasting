@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>NTP Admin Manual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: wine-red title band, sticky contents rail on wide screens, each section = prose + a demo (steps beside an animated mock screen). */
+:root {
+  --bg: #f8f4f3; --surface: #ffffff; --ink: #241a1d; --muted: #6f6064; --line: #e6dbdc;
+  --accent: #6d1a36; --accent-soft: #f4e6ea; --accent-ink: #6d1a36; --on-accent: #ffffff;
+  --note-bg: #fff7e0; --note-ink: #5a4300; --warn-bg: #fdecef; --warn-ink: #8c1028;
+  /* The app itself is light-only, so the mock screens keep the app's own colours in both themes. */
+  --app-wine: #6d1a36; --app-bg: #faf7f5; --app-ink: #222222; --app-muted: #666666; --app-line: #dddddd;
+  --app-white: #ffffff; --app-green-bg: #e3f3e3; --app-green: #1e6b1e; --app-red-bg: #fde8ea; --app-red: #b00020;
+  --app-amber-bg: #fff1d6; --app-amber: #7a4a00; --app-gold: #b8901c; --app-silver: #8a9099; --app-bronze: #a5652e;
+  --frame: #2b2326; --tap: rgba(214, 51, 108, .55);
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
+    --accent: #e58aa8; --accent-soft: #3a2029; --accent-ink: #f3b3c7; --on-accent: #1d0d13;
+    --note-bg: #3a3018; --note-ink: #f4dc9a; --warn-bg: #3d1a22; --warn-ink: #ffb3c1;
+    --frame: #4a3d41; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
+  --accent: #e58aa8; --accent-soft: #3a2029; --accent-ink: #f3b3c7; --on-accent: #1d0d13;
+  --note-bg: #3a3018; --note-ink: #f4dc9a; --warn-bg: #3d1a22; --warn-ink: #ffb3c1;
+  --frame: #4a3d41; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-body); }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent-ink); }
+code, .mono { font-family: var(--font-mono); font-size: .92em; }
+code { background: var(--accent-soft); color: var(--accent-ink); padding: .08em .35em; border-radius: 4px; }
+kbd { font-family: var(--font-mono); font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: var(--surface); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Title band */
+.band { background: #6d1a36; color: #fff; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.band-inner { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 36px; display: grid; gap: 14px; }
+.eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.band h1 { font-size: clamp(32px, 5vw, 52px); font-weight: 800; letter-spacing: -.01em; }
+.band p { max-width: 62ch; font-size: 17px; opacity: .92; }
+.band .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.band .chip { font: 500 13px/1 var(--font-body); padding: 7px 10px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
+.band .chip b { font-family: var(--font-mono); font-weight: 600; }
+
+/* Page grid */
+.page { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 80px; display: grid; grid-template-columns: 1fr; gap: 32px; }
+@media (min-width: 1000px) { .page { grid-template-columns: 220px minmax(0, 1fr); } }
+.toc { display: none; }
+@media (min-width: 1000px) {
+  .toc { display: block; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; }
+}
+.toc h2 { font: 600 12px/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: t; }
+.toc a { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 6px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.35; }
+.toc a::before { counter-increment: t; content: counter(t); font: 600 12px/1.6 var(--font-mono); color: var(--muted); }
+.toc a:hover, .toc a.here { background: var(--accent-soft); color: var(--accent-ink); }
+.toc a.here::before { color: var(--accent-ink); }
+.toc li.extra a::before { content: "·"; counter-increment: none; }
+.mobile-toc { display: grid; gap: 8px; }
+@media (min-width: 1000px) { .mobile-toc { display: none; } }
+.mobile-toc summary { cursor: pointer; font-weight: 600; }
+.mobile-toc ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+
+main { min-width: 0; display: grid; gap: 64px; }
+section { display: grid; gap: 18px; scroll-margin-top: 20px; }
+.sec-head { display: grid; gap: 6px; }
+.sec-num { font: 600 13px/1 var(--font-mono); color: var(--accent-ink); letter-spacing: .04em; }
+section h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 750; }
+.lead { color: var(--muted); max-width: 68ch; font-size: 17px; }
+.prose { display: grid; gap: 12px; max-width: 70ch; }
+.prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+h3 { font-size: 19px; font-weight: 700; margin-top: 6px; }
+
+.note, .warn { border-radius: 10px; padding: 12px 14px; max-width: 70ch; display: grid; gap: 4px; }
+.note { background: var(--note-bg); color: var(--note-ink); }
+.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.note strong, .warn strong { font-weight: 700; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table.ref { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.ref th, table.ref td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ref tr:last-child td { border-bottom: 0; }
+table.ref th { font: 600 12px/1.3 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+
+.medals { display: flex; flex-wrap: wrap; gap: 8px; }
+.medal { display: inline-flex; align-items: center; gap: 6px; font: 600 14px/1 var(--font-body); padding: 7px 11px; border-radius: 999px; color: #fff; }
+.medal small { font: 500 12px/1 var(--font-mono); opacity: .9; }
+.m-gold { background: #b8901c; } .m-silver { background: #7c838c; } .m-bronze { background: #a5652e; } .m-none { background: #d9d4d5; color: #3b3336; }
+
+/* ---------- Demo: steps + animated screen ---------- */
+.demo { display: grid; gap: 20px; grid-template-columns: 1fr; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+@media (min-width: 760px) { .demo { grid-template-columns: minmax(0, 1fr) auto; padding: 22px; } }
+.demo-side { display: grid; gap: 14px; min-width: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); transition: background .25s, color .25s; }
+.steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--font-mono); border: 1px solid var(--line); color: var(--muted); transition: all .25s; }
+.steps li:hover { background: var(--bg); }
+.steps li.on { background: var(--accent-soft); color: var(--ink); }
+.steps li.on::before { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.steps b { color: var(--ink); font-weight: 600; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.controls button { font: 600 13px/1 var(--font-body); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.controls button:hover { border-color: var(--accent); color: var(--accent-ink); }
+.progress { flex: 1; min-width: 80px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+/* Device frames */
+.device { justify-self: center; background: var(--frame); border-radius: 30px; padding: 12px; box-shadow: 0 18px 40px -22px rgba(0,0,0,.5); width: min(320px, 100%); }
+.device.laptop { border-radius: 14px; padding: 10px 10px 16px; width: min(540px, 100%); }
+.device.editor { border-radius: 12px; padding: 8px; width: min(540px, 100%); }
+.screen { position: relative; overflow: hidden; background: var(--app-bg); color: var(--app-ink); border-radius: 20px; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 420px; }
+.laptop .screen { border-radius: 6px; min-height: 340px; }
+.editor .screen { border-radius: 6px; min-height: 300px; background: #ffffff; }
+
+/* Mock app pieces (copy of the real app's look, shrunk) */
+.a-head { background: var(--app-wine); color: var(--app-white); padding: 10px 12px; font-weight: 600; font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; }
+.a-body { padding: 10px 12px; display: grid; gap: 8px; }
+.a-h { font-weight: 700; font-size: 15px; }
+.a-card { background: var(--app-white); border: 1px solid var(--app-line); border-radius: 8px; padding: 9px; display: grid; gap: 6px; }
+.a-label { font-weight: 600; font-size: 11.5px; }
+.a-muted { color: var(--app-muted); font-size: 11.5px; }
+.a-in { border: 1px solid var(--app-line); border-radius: 6px; padding: 7px 8px; background: var(--app-white); min-height: 30px; font-size: 13px; color: var(--app-ink); display: flex; align-items: center; gap: 6px; }
+.a-in .ph { color: #aaa; }
+.a-in.focus { border-color: var(--app-wine); box-shadow: 0 0 0 2px rgba(109,26,54,.18); }
+.a-in.bad { background: var(--app-red-bg); border-color: var(--app-red); color: var(--app-red); }
+.a-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.a-btn { display: inline-block; padding: 7px 10px; border-radius: 6px; background: var(--app-wine); color: var(--app-white); font-weight: 600; font-size: 12px; border: 1px solid var(--app-wine); transition: transform .15s, filter .15s; }
+.a-btn.sec { background: var(--app-white); color: var(--app-wine); }
+.a-btn.danger { background: var(--app-red); border-color: var(--app-red); }
+.a-btn.off { opacity: .45; }
+.a-btn.ok { background: var(--app-green-bg); color: var(--app-green); border-color: var(--app-green); }
+.a-btn.press { transform: scale(.94); filter: brightness(.92); }
+.a-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.a-pill.open { background: var(--app-green-bg); color: var(--app-green); border: 1px solid var(--app-green); }
+.a-pill.closed { background: var(--app-red-bg); color: var(--app-red); border: 1px solid var(--app-red); }
+.a-pill.setup { background: #eeeeee; color: #555555; border: 1px solid #bbbbbb; }
+.a-pill.wait { background: #fff3c4; color: #5a4300; }
+.a-msg { background: #e3f3e3; color: var(--app-green); border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 600; }
+.a-msg.err { background: var(--app-red-bg); color: var(--app-red); }
+.a-id { font-family: Menlo, monospace; font-weight: 700; color: var(--app-wine); }
+.a-chk { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.a-box { width: 15px; height: 15px; border: 1.5px solid #888; border-radius: 3px; display: grid; place-items: center; background: var(--app-white); flex: none; }
+.a-box.on { background: var(--app-wine); border-color: var(--app-wine); }
+.a-box.on::after { content: ""; width: 7px; height: 4px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -1px); }
+.a-sel { border: 1px solid var(--app-line); border-radius: 5px; padding: 3px 6px; font-size: 11.5px; background: var(--app-white); display: inline-flex; justify-content: space-between; gap: 6px; min-width: 86px; }
+.a-sel::after { content: "▾"; color: #888; }
+.a-sel.fault { background: var(--app-amber-bg); border-color: #c77700; color: var(--app-amber); font-weight: 600; }
+.a-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.a-grid th, .a-grid td { border: 1px solid var(--app-line); padding: 4px; text-align: center; }
+.a-grid th { background: #f3eeee; }
+.a-grid .cell { display: grid; gap: 3px; justify-items: center; }
+.a-grid .num { border: 1px solid var(--app-line); border-radius: 4px; width: 46px; height: 22px; display: grid; place-items: center; background: var(--app-white); }
+.a-grid .num.focus { border-color: var(--app-wine); box-shadow: 0 0 0 2px rgba(109,26,54,.2); }
+.a-grid .a-sel { min-width: 0; width: 52px; font-size: 9.5px; padding: 1px 3px; }
+.a-grid tr.count td { background: #f3eeee; color: var(--app-wine); font-weight: 700; }
+.a-medal { display: inline-block; color: #fff; font-weight: 700; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; }
+.a-medal.g { background: var(--app-gold); } .a-medal.s { background: var(--app-silver); } .a-medal.b { background: var(--app-bronze); } .a-medal.n { background: #dddddd; color: #555555; }
+.a-order { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--app-line); font-size: 12px; }
+.a-order .a-id { min-width: 40px; }
+.a-mini { font-size: 10px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--app-wine); color: var(--app-wine); background: var(--app-white); }
+.a-dropdown { position: absolute; background: var(--app-white); border: 1px solid #bbbbbb; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.18); font-size: 12px; z-index: 3; overflow: hidden; }
+.a-dropdown div { padding: 5px 10px; }
+.a-dropdown .hl { background: var(--app-wine); color: var(--app-white); }
+.a-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: center; z-index: 4; }
+.a-overlay .box { background: var(--app-white); border-radius: 12px; padding: 14px 18px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.qr { display: grid; background: var(--app-white); padding: 4px; }
+.qr i { display: block; aspect-ratio: 1; }
+.qr i.d { background: #111111; }
+.a-now { background: var(--app-green-bg); border: 1px solid var(--app-green); border-radius: 8px; padding: 6px 8px; font-size: 12px; color: var(--app-green); font-weight: 600; }
+.a-wine { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--app-line); }
+.a-wine .a-id { font-size: 18px; min-width: 56px; }
+.a-wine .a-in { width: 60px; justify-content: center; }
+.a-wine.cur { background: var(--app-green-bg); border-radius: 6px; padding-left: 6px; }
+.a-wine.lock { opacity: .55; }
+.typing { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
+.caret { width: 1px; height: 14px; background: var(--app-ink); display: inline-block; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Apps Script editor mock */
+.ed-top { background: #f1f3f4; border-bottom: 1px solid #dadce0; padding: 6px 8px; display: flex; gap: 6px; align-items: center; font: 12px/1.2 system-ui, sans-serif; color: #3c4043; flex-wrap: wrap; }
+.ed-btn { padding: 4px 8px; border-radius: 4px; border: 1px solid #dadce0; background: #ffffff; color: #1a73e8; font-weight: 600; }
+.ed-fn { padding: 4px 8px; border-radius: 4px; border: 1px solid #dadce0; background: #ffffff; min-width: 140px; display: inline-flex; justify-content: space-between; gap: 6px; color: #3c4043; }
+.ed-fn::after { content: "▾"; color: #888; }
+.ed-code { font: 11.5px/1.6 Menlo, Consolas, monospace; color: #37474f; padding: 8px 12px; background: #ffffff; }
+.ed-code .k { color: #7b1fa2; } .ed-code .f { color: #1565c0; } .ed-code .c { color: #8a8a8a; }
+.ed-log { border-top: 1px solid #dadce0; background: #f8f9fa; font: 11px/1.55 Menlo, Consolas, monospace; color: #3c4043; padding: 8px 12px; display: grid; gap: 2px; }
+.ed-log .t { color: #888; }
+.ed-log .ok { color: #188038; } .ed-log .wn { color: #b06000; }
+.ed-side { display: grid; gap: 2px; font: 12px/1.3 system-ui, sans-serif; color: #3c4043; }
+
+/* Tap indicator */
+.tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--tap); pointer-events: none; z-index: 6; left: 50%; top: 50%; transition: left .45s cubic-bezier(.3,.7,.3,1), top .45s cubic-bezier(.3,.7,.3,1), opacity .2s; }
+.tap.pulse { animation: tap .7s ease-out .35s 1 both; }
+@keyframes tap { 0% { transform: scale(1); } 40% { transform: scale(.7); } 100% { transform: scale(1.5); opacity: .15; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tap, .steps li, .steps li::before { transition: none; }
+  .tap.pulse, .caret { animation: none; }
+}
+.foot { border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+
+.a-grid tr.imp td { background: #fff8e1; }
+
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="band-inner">
+    <span class="eyebrow">American Wine Society · National Tasting Project</span>
+    <h1>NTP Admin Manual</h1>
+    <p>For the person who looks after the NTP tasting app: approving organizers, loading each season's wines, matching wine orders, starting a new season, and knowing where everything lives. No programming needed.</p>
+    <div class="meta">
+      <span class="chip">Admin account: <b>ntp-it@americanwinesociety.net</b></span>
+      <span class="chip">Organizer page: <b>ntp-it-tech.github.io/ntp-tasting/organizer.html</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#role">What the admin is</a></li>
+      <li><a href="#where">Where everything lives</a></li>
+      <li><a href="#approve">Approve organizer requests</a></li>
+      <li><a href="#organizers">Look after organizers</a></li>
+      <li><a href="#wines">Load the season's wines</a></li>
+      <li><a href="#orders">Match wine orders</a></li>
+      <li><a href="#editor">Run a health check</a></li>
+      <li><a href="#season">Start a new season</a></li>
+      <li><a href="#sheet">Rules for the master sheet</a></li>
+      <li><a href="#handover">Hand over the admin role</a></li>
+      <li class="extra"><a href="#help">If something goes wrong</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <details class="mobile-toc">
+      <summary>Contents</summary>
+      <ol>
+        <li><a href="#role">What the admin is</a></li>
+        <li><a href="#where">Where everything lives</a></li>
+        <li><a href="#approve">Approve organizer requests</a></li>
+        <li><a href="#organizers">Look after organizers</a></li>
+        <li><a href="#wines">Load the season's wines</a></li>
+        <li><a href="#orders">Match wine orders</a></li>
+        <li><a href="#editor">Run a health check</a></li>
+        <li><a href="#season">Start a new season</a></li>
+        <li><a href="#sheet">Rules for the master sheet</a></li>
+        <li><a href="#handover">Hand over the admin role</a></li>
+        <li><a href="#help">If something goes wrong</a></li>
+      </ol>
+    </details>
+
+    <section id="year">
+      <div class="sec-head">
+        <span class="sec-num">The admin's year</span>
+        <h2>What happens when</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>When</th><th>Job</th><th>Section</th></tr>
+          <tr><td>Summer, after the last tasting</td><td>Start a new season: a fresh master sheet</td><td><a href="#season">8</a></td></tr>
+          <tr><td>When the panel picks the wines</td><td>Load NTPA–NTPL on <b>Manage wines</b>, with the store's SKUs</td><td><a href="#wines">5</a></td></tr>
+          <tr><td>Late summer</td><td>Approve organizer requests as they come in</td><td><a href="#approve">3</a></td></tr>
+          <tr><td>From mid-September</td><td>Chapters hold their tastings on their own dates. Match any wine orders the app couldn't place.</td><td><a href="#orders">6</a></td></tr>
+          <tr><td>Any time something looks off</td><td>Run the health check</td><td><a href="#editor">7</a></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="role">
+      <div class="sec-head">
+        <span class="sec-num">Section 1</span>
+        <h2>What the admin is</h2>
+        <p class="lead">There is exactly one admin: whoever signs in with the email set as the app's admin address. Today that is <code>ntp-it@americanwinesociety.net</code>.</p>
+      </div>
+      <div class="prose">
+        <ul>
+          <li>The admin signs in on the organizer page like any organizer, with an emailed code, so the admin address also needs an active row in the <b>Organizers</b> tab.</li>
+          <li>Once signed in, three extra buttons appear under the tastings list: <b>Manage organizers</b>, <b>Manage wines</b> and <b>Wine orders</b>.</li>
+          <li>The admin can open any chapter's tastings. Other organizers only see their own chapter's.</li>
+          <li>The admin gets an email for every new organizer request.</li>
+        </ul>
+      </div>
+      <div class="note"><strong>Use a separate Chrome profile for ntp-it.</strong> Everything (the master sheet, the Apps Script project, the emails) belongs to the ntp-it Google Workspace account. If your browser opens Google pages as your personal account, you'll see "You need access" or get the wrong account. Check the avatar at the top right.</div>
+    </section>
+
+    <section id="where">
+      <div class="sec-head">
+        <span class="sec-num">Section 2</span>
+        <h2>Where everything lives</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>Thing</th><th>What it is</th><th>Where</th></tr>
+          <tr><td>Organizer page</td><td>The website organizers and the admin use</td><td>ntp-it-tech.github.io/ntp-tasting/organizer.html</td></tr>
+          <tr><td>Master sheet</td><td>Every chapter, organizer, wine, tasting, taster and score, in one Google Sheet ("NTP tasting Master")</td><td>ntp-it's Google Drive</td></tr>
+          <tr><td>Apps Script project</td><td>The behind-the-scenes program. You open it to run the health check and start a new season.</td><td>script.google.com, signed in as ntp-it</td></tr>
+          <tr><td>Script Properties</td><td>Settings, such as which sheet is the master and who is admin</td><td>Apps Script → Project Settings (gear) → Script Properties</td></tr>
+          <tr><td>Code and guides</td><td>The website's files, plus the Shopify setup guide</td><td>github.com/ntp-it-tech/ntp-tasting</td></tr>
+          <tr><td>Support</td><td>Where organizers who were turned down are sent</td><td>ntp-it.on.spiceworks.com</td></tr>
+        </table>
+      </div>
+      <h3>The settings (Script Properties)</h3>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>Name</th><th>Holds</th><th>Change it when</th></tr>
+          <tr><td><code>ADMIN_EMAIL</code></td><td>The admin's address</td><td>Handing over the admin role</td></tr>
+          <tr><td><code>MASTER_SPREADSHEET_ID</code></td><td>Which sheet is the master: just the ID, the part of the sheet's address between <code>/d/</code> and <code>/edit</code></td><td>Only <b>startNewSeason</b> changes it, or to undo a new season</td></tr>
+          <tr><td><code>ORGANIZER_PAGE_URL</code></td><td>The organizer page's address, used as the sign-in link in emails</td><td>Only if the website moves</td></tr>
+          <tr><td><code>ENVIRONMENT</code></td><td>DEV (testing) or PROD (the real one)</td><td>Never</td></tr>
+          <tr><td><code>MASTER_DECK_ID</code></td><td>The season's Google Slides deck, for the offline kit</td><td>Each season, when the new deck is made</td></tr>
+          <tr><td><code>SHOPIFY_SECRET</code></td><td>The password the retailer's Shopify uses to send orders</td><td>Only if it may have leaked</td></tr>
+          <tr><td><code>SHOPIFY_CASE_SKUS</code></td><td>The full-case product codes</td><td>Set from <b>Manage wines</b>, not here</td></tr>
+          <tr><td><code>ARCHIVE_2027</code>, …</td><td>The ID of each past season's sheet</td><td>Never; written by <b>startNewSeason</b></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="approve">
+      <div class="sec-head">
+        <span class="sec-num">Section 3</span>
+        <h2>Approve organizer requests</h2>
+        <p class="lead">Anyone can ask for access from the sign-in page. Their request waits for you, and you get an email. When you approve, they're emailed a sign-in link straight away.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-manage">Sign in. <b>Manage organizers</b> shows a yellow badge when requests are waiting.</li>
+            <li data-tap=".t-pick" data-ms="3000">Each request shows the name, email and anything they typed. Pick their chapter.</li>
+            <li data-tap=".t-newch" data-ms="3200">Chapter not on the list yet? Choose <b>➕ Add a new chapter…</b>. The name box is filled in from their note; correct it if needed.</li>
+            <li data-tap=".t-approve">Press <b>Approve</b>. The chapter is created if new, and they're emailed.</li>
+            <li data-tap=".t-reject">Not legitimate? <b>Reject</b> removes the request and emails them a polite "not approved" with the support link.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>NTP — ntp-it</span><span data-in="2 3 4 5" hidden>← All tastings</span></div>
+          <div class="a-body" data-in="1">
+            <div class="a-h">Your tastings</div>
+            <div class="a-card"><b>2027-10-14 · revealed</b></div>
+            <div class="a-row"><span class="a-btn">Create tasting</span><span class="a-btn sec t-manage" data-cls="press:1">Manage organizers <span class="a-pill wait">1 waiting</span></span><span class="a-btn sec">Manage wines</span><span class="a-btn sec">Wine orders</span></div>
+          </div>
+          <div class="a-body" data-in="2 3 4 5" hidden>
+            <div class="a-h">Manage organizers</div>
+            <div class="a-label">Waiting for approval (1)</div>
+            <div class="a-card">
+              <div><b>Pat Rivera</b> · pat@hudsonwine.org</div>
+              <div class="a-muted">Requested 8/20/2027</div>
+              <div style="font-size:12px">“Hudson Valley”</div>
+              <div class="a-in t-pick" style="justify-content:space-between"><span data-in="2">— Pick chapter —</span><span data-in="3 4 5" hidden>➕ Add a new chapter…</span><span>▾</span></div>
+              <div class="a-in t-newch focus" data-in="3 4" hidden style="border-color:#c77700">Hudson Valley</div>
+              <div class="a-row"><span class="a-btn t-approve" data-cls="press:4">Approve</span><span class="a-btn sec t-reject" data-cls="press:5">Reject</span></div>
+            </div>
+            <div class="a-msg" data-in="4" hidden>Pat Rivera approved and emailed</div>
+          </div>
+          <div class="a-dropdown" data-in="3" hidden style="left:14px;top:150px;min-width:240px">
+            <div>— Pick chapter —</div><div>Albany</div><div>Buffalo</div><div class="hl">➕ Add a new chapter…</div><div>➕ New private test chapter</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="prose">
+        <ul>
+          <li><b>Just trying it out</b> on a request means they want a sandbox. Approving gives them their own private test chapter (<code>TEST-…</code>), which no one else sees and which never appears on the request form.</li>
+          <li>You can also approve in the sheet: tick <b>active</b> on their row in the Organizers tab. They're emailed within 10 minutes.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="organizers">
+      <div class="sec-head">
+        <span class="sec-num">Section 4</span>
+        <h2>Look after organizers</h2>
+        <p class="lead">Below the waiting requests, <b>Manage organizers</b> lists everyone, with a filter box for name, email or chapter.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>To</th><th>Do this</th><th>What happens</th></tr>
+          <tr><td>Add someone without a request</td><td><b>Add an organizer</b>: name, email, chapter → <b>Add and email them</b></td><td>They're active at once and emailed</td></tr>
+          <tr><td>Move someone to another chapter</td><td>Pick the chapter on their card → <b>Save chapter</b></td><td>They're signed out so the change takes effect, and they see the new chapter's tastings next time</td></tr>
+          <tr><td>Pause someone's access</td><td><b>Deactivate</b></td><td>Signed out everywhere and can't sign in. <b>Reactivate</b> undoes it.</td></tr>
+          <tr><td>Remove someone completely</td><td><b>Deactivate</b>, then <b>Remove</b></td><td>Their row is deleted. Their chapter's tastings stay.</td></tr>
+        </table>
+      </div>
+      <div class="note"><strong>Chapter names matter for wine orders.</strong> Buyers write their chapter name in the Shopify order note, and the app matches it to the names in the Chapters tab. Use the names members actually say.</div>
+    </section>
+
+    <section id="wines">
+      <div class="sec-head">
+        <span class="sec-num">Section 5</span>
+        <h2>Load the season's wines</h2>
+        <p class="lead">Once the panel has picked the twelve, enter them as <code>NTPA</code> to <code>NTPL</code> in the order they'll be poured. Organizers see them as soon as you save.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-mw">Press <b>Manage wines</b> under the tastings list.</li>
+            <li data-tap=".t-imp" data-ms="3000">Open <b>Import from a spreadsheet</b>. Copy the wine rows from Google Sheets or Excel, header row included, and paste. Or choose a CSV file.</li>
+            <li data-tap=".t-fill">Press <b>Fill the table</b>. The rows fill in, highlighted. Nothing is saved yet.</li>
+            <li data-tap=".t-sku" data-ms="3000">Add each wine's <b>Shopify SKU</b> from the store. If one wine is sold as two products, enter both SKUs with a comma. Put the two full-case SKUs in <b>Full-case SKUs</b>.</li>
+            <li data-tap=".t-save">Check everything, then press <b>Save wines</b>.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>NTP — ntp-it</span><span data-in="2 3 4 5" hidden>← All tastings</span></div>
+          <div class="a-body" data-in="1">
+            <div class="a-h">Your tastings</div>
+            <div class="a-row"><span class="a-btn">Create tasting</span><span class="a-btn sec">Manage organizers</span><span class="a-btn sec t-mw" data-cls="press:1">Manage wines</span><span class="a-btn sec">Wine orders</span></div>
+          </div>
+          <div class="a-body" data-in="2 3 4 5" hidden>
+            <div class="a-h">This season's wines</div>
+            <div class="a-card" data-in="2" hidden>
+              <b>Import from a spreadsheet</b>
+              <div class="a-in t-imp" style="font:10px/1.4 Menlo,monospace;align-items:flex-start;min-height:54px;white-space:pre">ID	Wine	Producer	Region	Vintage	Price
+NTPA	Example Brut Rosé	Example Estate	Cava	2024	$31.99
+NTPB	Example Txakoli	Example Bodega	Getaria	2025	$24.99</div>
+              <div><span class="a-btn sec t-fill">Fill the table</span></div>
+            </div>
+            <div style="overflow:hidden">
+            <table class="a-grid">
+              <tr><th>ID</th><th>Wine name</th><th>Producer</th><th>Vintage</th><th>Price</th><th>Shopify SKU</th></tr>
+              <tr data-cls="imp:3,4"><td class="a-id">NTPA</td><td><span data-in="3 4 5" hidden>Example Brut Rosé</span></td><td><span data-in="3 4 5" hidden>Example Estate</span></td><td><span data-in="3 4 5" hidden>2024</span></td><td><span data-in="3 4 5" hidden>$31.99</span></td><td class="t-sku"><span data-in="4 5" hidden>NTP27-A, NTP27-A-B</span></td></tr>
+              <tr data-cls="imp:3,4"><td class="a-id">NTPB</td><td><span data-in="3 4 5" hidden>Example Txakoli</span></td><td><span data-in="3 4 5" hidden>Example Bodega</span></td><td><span data-in="3 4 5" hidden>2025</span></td><td><span data-in="3 4 5" hidden>$24.99</span></td><td><span data-in="4 5" hidden>NTP27-B</span></td></tr>
+              <tr><td class="a-id">NTPC</td><td></td><td></td><td></td><td></td><td></td></tr>
+            </table>
+            </div>
+            <div class="a-label">Full-case SKUs (Shopify)</div>
+            <div class="a-in"><span data-in="2 3" class="ph">e.g. NTP-2027-CASE-EAST, NTP-2027-CASE-WEST</span><span data-in="4 5" hidden>NTP27-CASE-EAST, NTP27-CASE-WEST</span></div>
+            <div><span class="a-btn t-save" data-cls="press:5">Save wines</span></div>
+            <div class="a-msg" data-in="5" hidden>Wines saved: 12 added, 0 changed, 0 removed</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="warn"><strong>Keep the wine list private until the tastings are done.</strong> The tasting is blind. Don't post the list publicly, and send only the "For Web and Tech" version of the panel's sheet, never the scored panel notes.</div>
+      <div class="prose">
+        <ul>
+          <li>Headers are matched by name in any order: ID, Wine or Name, Producer or Winery, Region or Appellation, Vintage or Year, Price, SKU.</li>
+          <li>To remove a wine, clear its name and save. That's refused once a tasting uses the wine, so a tasting can never lose one.</li>
+          <li>Changing a wine's details later changes it in every tasting this season.</li>
+          <li>The <b>slideObjectId</b> column in the Wines tab is filled by <b>buildSlideMap</b> after the season's slide deck is ready. Leave it alone.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="orders">
+      <div class="sec-head">
+        <span class="sec-num">Section 6</span>
+        <h2>Match wine orders</h2>
+        <p class="lead">When anyone buys the NTP wines from the retailer's Shopify store, the order arrives in the app by itself. The app works out which chapter it's for, so that chapter's next tasting starts with those wines ticked.</p>
+      </div>
+      <div class="prose">
+        <p>How an order finds its chapter, in order:</p>
+        <ol>
+          <li>The buyer's email belongs to an organizer.</li>
+          <li>The order note mentions a chapter name ("Hudson Valley chapter"). The NTP order page asks buyers to write it.</li>
+          <li>Otherwise, it waits for you under <b>Needs a chapter</b>.</li>
+        </ol>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-wo">Press <b>Wine orders</b>. A badge shows how many are waiting.</li>
+            <li data-tap=".t-card" data-ms="3000">Read the order: buyer, wines, any note and discount code.</li>
+            <li data-tap=".t-ch">Pick the chapter, or <b>Not an NTP chapter order (ignore)</b>.</li>
+            <li data-tap=".t-assign">Press <b>Assign</b>. It moves to that chapter in <b>By chapter</b>.</li>
+            <li data-tap=".t-by" data-ms="3200"><b>By chapter</b> shows who has ordered and who hasn't, and how each order was matched. <b>Not this chapter</b> sends a wrong match back to the queue.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>NTP — ntp-it</span><span data-in="2 3 4 5" hidden>← All tastings</span></div>
+          <div class="a-body" data-in="1">
+            <div class="a-h">Your tastings</div>
+            <div class="a-row"><span class="a-btn">Create tasting</span><span class="a-btn sec">Manage organizers</span><span class="a-btn sec">Manage wines</span><span class="a-btn sec t-wo" data-cls="press:1">Wine orders <span class="a-pill wait">1 to match</span></span></div>
+          </div>
+          <div class="a-body" data-in="2 3 4 5" hidden>
+            <div class="a-h">Wine orders</div>
+            <div data-in="2 3 4">
+              <div class="a-label">Needs a chapter (1)</div>
+              <div class="a-card t-card">
+                <div><b>#1187</b> · 9/02/2027 · Sam Lee &lt;sam@example.com&gt;</div>
+                <div class="a-id" style="font-size:11px">NTPA×1, NTPB×1, NTPC×1 … NTPL×1</div>
+                <div class="a-muted">Other items: Full case: NTP 2027 Eastern US ×1, UPS Shipping ×1</div>
+                <div class="a-muted">Note: “for the Albny chapter”</div>
+                <div class="a-row"><span class="a-in t-ch" style="min-width:170px;justify-content:space-between"><span data-in="2">— Pick chapter —</span><span data-in="3 4" hidden>Albany</span><span>▾</span></span><span class="a-btn t-assign" data-cls="press:4">Assign</span></div>
+              </div>
+            </div>
+            <div data-in="5" hidden>
+              <div class="a-muted">Every order is matched to a chapter.</div>
+              <div class="a-label">By chapter</div>
+              <div class="a-muted t-by">2 of 3 chapter(s) have ordered.</div>
+              <div class="a-card"><div><b>Albany</b> <span class="a-pill open">1 order(s)</span></div><div class="a-muted">#1187 · Matched by you</div></div>
+              <div class="a-card"><div><b>Hudson Valley</b> <span class="a-pill open">1 order(s)</span></div><div class="a-muted">#1179 · Matched by chapter name in the order note</div></div>
+              <div class="a-card"><div><b>Buffalo</b> <span class="a-pill wait">no order yet</span></div></div>
+            </div>
+            <div class="a-msg" data-in="4" hidden>Order assigned</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>Setting up or changing the Shopify connection</strong> is a one-time job, done in the retailer's Shopify admin with Shopify Flow. Step-by-step instructions are in <b>SHOPIFY_FLOW.md</b> (and its PDF) in the GitHub repo. Each season the store gets new products, so re-enter the SKUs on Manage wines.</div>
+    </section>
+
+    <section id="editor">
+      <div class="sec-head">
+        <span class="sec-num">Section 7</span>
+        <h2>Run a health check</h2>
+        <p class="lead">A few admin jobs are done by running a named function in the Apps Script editor. It's three clicks: pick the function, press Run, read the log. The first is <b>checkSetup</b>, which checks the settings, the sheet and the timers, and says in plain words what's wrong.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-fn">In the ntp-it Chrome profile, open the Apps Script project. In the toolbar, pick <b>checkSetup</b> from the function list.</li>
+            <li data-tap=".t-run">Press <b>Run</b>. The first time, Google may ask you to allow access; choose the ntp-it account.</li>
+            <li data-tap=".t-log" data-ms="3600">Read the <b>Execution log</b>. ✅ is fine, ⚠️ works but should be fixed, ❌ is broken and needs fixing first.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device editor"><div class="screen">
+          <div class="ed-top"><span style="font-weight:600">NTP Tasting</span><span>·</span><span>CheckSetup.gs</span><span style="flex:1"></span><span class="ed-btn t-run" data-cls="press:2">▶ Run</span><span class="ed-btn">Debug</span><span class="ed-fn t-fn"><span>checkSetup</span></span></div>
+          <div class="ed-code"><span class="c">/** Health report: settings, sheet, triggers. */</span><br><span class="k">function</span> <span class="f">checkSetup</span>() {<br>&nbsp;&nbsp;…<br>}</div>
+          <div class="ed-log t-log" data-in="3" hidden>
+            <span><span class="t">9:41:02 AM</span> Notice  Execution started</span>
+            <span><span class="t">9:41:03 AM</span> <span class="ok">✅ MASTER_SPREADSHEET_ID opens "NTP tasting Master 2027"</span></span>
+            <span><span class="t">9:41:03 AM</span> <span class="ok">✅ ADMIN_EMAIL has an active Organizers row</span></span>
+            <span><span class="t">9:41:03 AM</span> <span class="ok">✅ All tabs and columns present</span></span>
+            <span><span class="t">9:41:04 AM</span> <span class="wn">⚠️ 2 organizer request(s) waiting for approval</span></span>
+            <span><span class="t">9:41:04 AM</span> <span class="ok">✅ Triggers: recomputeNationalStats, processApprovals</span></span>
+            <span><span class="t">9:41:04 AM</span> Notice  Execution completed</span>
+          </div>
+          <div class="ed-log" data-in="1 2"><span class="t">Execution log</span><span>Run a function to see its log here.</span></div>
+        </div></div>
+      </figure>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>Function</th><th>Use it to</th></tr>
+          <tr><td><code>checkSetup</code></td><td>Check that everything is set up. Run it whenever something seems wrong.</td></tr>
+          <tr><td><code>setupMasterSheets</code></td><td>Add any missing tabs or columns after an app update. Safe to run any time; it never removes anything.</td></tr>
+          <tr><td><code>recomputeNationalStats</code></td><td>Refresh national results now instead of waiting up to 10 minutes.</td></tr>
+          <tr><td><code>buildSlideMap</code></td><td>Link the season's slide deck to the wines, after the deck is made.</td></tr>
+          <tr><td><code>makeShopifySecret</code></td><td>Create or show the Shopify password (see SHOPIFY_FLOW.md).</td></tr>
+          <tr><td><code>startNewSeason</code></td><td>Once a year. See Section 8.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="season">
+      <div class="sec-head">
+        <span class="sec-num">Section 8</span>
+        <h2>Start a new season</h2>
+        <p class="lead">Each season gets its own master sheet. The old one stays untouched as the archive, and the app stays fast. Do this once a year, after the last chapter's tasting and before anyone creates a tasting for the new season.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-fn">In the Apps Script editor, pick <b>startNewSeason</b>.</li>
+            <li data-tap=".t-run">Press <b>Run</b>.</li>
+            <li data-tap=".t-log" data-ms="4200">Read the log. It shows the new sheet's link, where the old one went, and what to do next.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device editor"><div class="screen">
+          <div class="ed-top"><span style="font-weight:600">NTP Tasting</span><span>·</span><span>Season.gs</span><span style="flex:1"></span><span class="ed-btn t-run" data-cls="press:2">▶ Run</span><span class="ed-btn">Debug</span><span class="ed-fn t-fn"><span>startNewSeason</span></span></div>
+          <div class="ed-code"><span class="k">function</span> <span class="f">startNewSeason</span>()      { startNewSeason_(<span class="k">false</span>); }<br><span class="k">function</span> <span class="f">startNewSeasonForce</span>() { startNewSeason_(<span class="k">true</span>); }</div>
+          <div class="ed-log t-log" data-in="3" hidden>
+            <span><span class="t">7:02:11 AM</span> Notice  Execution started</span>
+            <span class="ok">New season 2028 started.</span>
+            <span>New master sheet: NTP tasting Master 2028  https://docs.google.com/…</span>
+            <span>Archive (2027): NTP tasting Master  — saved as ARCHIVE_2027</span>
+            <span>Carried over: Chapters: 66 row(s), Organizers: 71 row(s), Members: 0 row(s).</span>
+            <span>Next: enter the 2028 wines (Manage wines), then run buildSlideMap.</span>
+            <span><span class="t">7:02:19 AM</span> Notice  Execution completed</span>
+          </div>
+          <div class="ed-log" data-in="1 2"><span class="t">Execution log</span><span>Run a function to see its log here.</span></div>
+        </div></div>
+      </figure>
+      <div class="prose">
+        <h3>What it does</h3>
+        <ul>
+          <li>Copies the master sheet to <b>"NTP tasting Master &lt;year&gt;"</b>, keeping its tabs and layout.</li>
+          <li><b>Keeps</b> Chapters, Organizers and Members, so nobody registers again.</li>
+          <li><b>Empties</b> tastings, tasters, scores, national results, wines, wine orders and sign-ins. Everyone signs in again with a new code.</li>
+          <li>Points the app at the new sheet and records the old one as <code>ARCHIVE_&lt;year&gt;</code>.</li>
+        </ul>
+        <h3>Afterwards</h3>
+        <ol>
+          <li>The new sheet is in the top level of ntp-it's My Drive and isn't shared with anyone. Move it and share it as you did the old one.</li>
+          <li>Load the new wines and SKUs (Section 5).</li>
+          <li>Make the new slide deck, set <code>MASTER_DECK_ID</code>, and run <code>buildSlideMap</code>.</li>
+          <li>Run <code>checkSetup</code>.</li>
+        </ol>
+      </div>
+      <div class="warn"><strong>It refuses to run while any tasting is still open for scoring</strong>, and lists them. Ask those chapters to close scoring first. <code>startNewSeasonForce</code> goes ahead anyway; their data stays in the archive. If <code>ARCHIVE_&lt;year&gt;</code> already exists, it refuses too, to stop a second run.</div>
+      <div class="note"><strong>To undo,</strong> paste the archive's ID (from <code>ARCHIVE_&lt;year&gt;</code>) back into <code>MASTER_SPREADSHEET_ID</code>, and delete that <code>ARCHIVE_&lt;year&gt;</code> property.</div>
+    </section>
+
+    <section id="sheet">
+      <div class="sec-head">
+        <span class="sec-num">Section 9</span>
+        <h2>Rules for the master sheet</h2>
+        <p class="lead">The app treats each tab like a database table. Reading the sheet is always safe. A few edits are not.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>Safe</th><th>Not safe</th></tr>
+          <tr><td>Reading, sorting a copy, filtering views</td><td>Renaming, reordering or deleting the header columns (row 1)</td></tr>
+          <tr><td>Ticking <b>active</b> for an organizer or chapter</td><td>Deleting a tasting's rows by hand. Use <b>Delete tasting</b> on the organizer page, which also removes its scores from the national results.</td></tr>
+          <tr><td>Correcting a chapter or organizer name</td><td>Changing ID columns (chapterId, eventId, tasterId, NTPA…)</td></tr>
+          <tr><td>Typing wines into the Wines tab</td><td>Clearing a whole tab to start over. Use <b>startNewSeason</b>.</td></tr>
+        </table>
+      </div>
+      <div class="note"><strong>Organizer rows explained.</strong> <b>active</b> ticked = can sign in. Not ticked and no <b>approvedAt</b> date = waiting for approval. Not ticked with a date = deactivated.</div>
+    </section>
+
+    <section id="handover">
+      <div class="sec-head">
+        <span class="sec-num">Section 10</span>
+        <h2>Hand over the admin role</h2>
+      </div>
+      <div class="prose">
+        <ol>
+          <li>Make sure the new admin has an active row in the Organizers tab (add them on <b>Manage organizers</b>).</li>
+          <li>In the Apps Script project, set <code>ADMIN_EMAIL</code> to their address.</li>
+          <li>Ask them to sign out of the organizer page and sign in again. The admin buttons appear.</li>
+          <li>Give them this manual and the ntp-it account access they need: the Google account itself, the GitHub account <code>ntp-it-tech</code>, and Shopify staff access at the retailer for the Flow workflow.</li>
+        </ol>
+      </div>
+      <div class="note"><strong>Changing the app's code</strong> (not needed for anything in this manual) is described for developers in <b>CLAUDE.md</b> in the GitHub repo.</div>
+    </section>
+
+    <section id="help">
+      <div class="sec-head">
+        <span class="sec-num">Reference</span>
+        <h2>If something goes wrong</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+          <tr><td>An organizer can't sign in</td><td><b>active</b> isn't ticked, or their chapter isn't in Chapters</td><td>Fix the row. <code>checkSetup</code> flags this.</td></tr>
+          <tr><td>Codes don't arrive</td><td>Spam folder, or 5 requests in an hour</td><td>Check spam; wait an hour</td></tr>
+          <tr><td>The admin buttons don't appear</td><td><code>ADMIN_EMAIL</code> is a different address, or you're signed in as someone else</td><td>Check the property; sign out and in</td></tr>
+          <tr><td>"You need access" on a Google page</td><td>Browser is using your personal Google account</td><td>Use the ntp-it Chrome profile</td></tr>
+          <tr><td>Pages say "Server error" and the log shows <code>Invalid argument: id</code></td><td><code>MASTER_SPREADSHEET_ID</code> is missing or isn't just the ID</td><td>Paste only the part between <code>/d/</code> and <code>/edit</code></td></tr>
+          <tr><td>National results look stale</td><td>They update every 10 minutes</td><td>Run <code>recomputeNationalStats</code></td></tr>
+          <tr><td>Wine orders stopped arriving</td><td>Flow workflow off, the Shopify password changed, or the app's address changed</td><td>See the troubleshooting table in SHOPIFY_FLOW.md</td></tr>
+          <tr><td>An order shows no wines</td><td>Its SKUs aren't on Manage wines</td><td>Add them; future orders match. Assign the existing one by hand.</td></tr>
+          <tr><td>An organizer reports a column missing or an error after an update</td><td>The sheet needs a new column</td><td>Run <code>setupMasterSheets</code></td></tr>
+        </table>
+      </div>
+      <div class="foot">
+        <span>NTP tasting app · 2027 season. Admin: ntp-it@americanwinesociety.net · Code: github.com/ntp-it-tech/ntp-tasting</span>
+        <span>The screens in this manual are illustrations with made-up names, wines and orders.</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Fake QR codes: finder squares in three corners + a fixed pseudo-random fill.
+  document.querySelectorAll('.qr').forEach((q, qi) => {
+    const n = 21, size = Number(q.dataset.size || 84);
+    q.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    q.style.width = size + 'px';
+    let seed = 7 + qi * 13;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const finder = (r, c) => {
+      for (const [R, C] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+        if (r >= R && r < R + 7 && c >= C && c < C + 7) {
+          const y = r - R, x = c - C;
+          return (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)) ? 1 : 0;
+        }
+      }
+      return -1;
+    };
+    let html = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const f = finder(r, c);
+      html += `<i class="${(f === 1 || (f === -1 && rnd() > .52)) ? 'd' : ''}"></i>`;
+    }
+    q.innerHTML = html;
+  });
+
+  // Demos: each <li data-tap="selector" data-ms="2600"> is a step. Inside the screen,
+  // [data-in="1 3"] shows only on those steps; [data-on="2 3"] gets class .on, [data-cls="press:2 focus:1"] toggles classes.
+  document.querySelectorAll('.demo').forEach(demo => {
+    const screen = demo.querySelector('.screen');
+    const steps = [...demo.querySelectorAll('.steps li')];
+    const bar = demo.querySelector('.progress i');
+    const playBtn = demo.querySelector('[data-play]');
+    const tap = document.createElement('span');
+    tap.className = 'tap'; tap.hidden = true; screen.appendChild(tap);
+    let i = 0, timer = null, playing = !reduce, visible = false;
+
+    const nums = v => String(v || '').split(/\s+/).filter(Boolean).map(Number);
+    function apply(n) {
+      const s = n + 1;
+      screen.dataset.s = s;
+      screen.querySelectorAll('[data-in]').forEach(el => el.hidden = !nums(el.dataset.in).includes(s));
+      screen.querySelectorAll('[data-on]').forEach(el => el.classList.toggle('on', nums(el.dataset.on).includes(s)));
+      screen.querySelectorAll('[data-cls]').forEach(el => el.dataset.cls.split(/\s+/).forEach(pair => {
+        const [cls, list] = pair.split(':');
+        el.classList.toggle(cls, String(list).split(',').map(Number).includes(s));
+      }));
+      steps.forEach((li, k) => { li.classList.toggle('on', k === n); li.setAttribute('aria-current', k === n ? 'step' : 'false'); });
+      requestAnimationFrame(() => {
+        const sel = steps[n] && steps[n].dataset.tap;
+        const t = sel && screen.querySelector(sel);
+        if (!t || t.offsetParent === null) { tap.hidden = true; return; }
+        const a = screen.getBoundingClientRect(), b = t.getBoundingClientRect();
+        tap.hidden = false;
+        tap.style.left = (b.left - a.left + b.width / 2) + 'px';
+        tap.style.top = (b.top - a.top + b.height / 2) + 'px';
+        tap.classList.remove('pulse'); void tap.offsetWidth;
+        if (!reduce) tap.classList.add('pulse');
+      });
+      if (bar) bar.style.width = ((n + 1) / steps.length * 100) + '%';
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing || !visible) return;
+      const ms = Number(steps[i].dataset.ms || 2600);
+      timer = setTimeout(() => { i = (i + 1) % steps.length; apply(i); schedule(); }, ms);
+    }
+    function setPlaying(p) {
+      playing = p;
+      if (playBtn) playBtn.textContent = p ? 'Pause' : 'Play';
+      schedule();
+    }
+    steps.forEach((li, k) => {
+      li.tabIndex = 0;
+      const pick = () => { i = k; apply(i); setPlaying(false); };
+      li.addEventListener('click', pick);
+      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
+    if (playBtn) playBtn.addEventListener('click', () => setPlaying(!playing));
+    const prev = demo.querySelector('[data-prev]'), next = demo.querySelector('[data-next]');
+    if (prev) prev.addEventListener('click', () => { i = (i - 1 + steps.length) % steps.length; apply(i); setPlaying(false); });
+    if (next) next.addEventListener('click', () => { i = (i + 1) % steps.length; apply(i); setPlaying(false); });
+
+    apply(0);
+    if (playBtn) playBtn.textContent = playing ? 'Pause' : 'Play';
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; schedule(); }), { threshold: .35 }).observe(demo);
+    } else { visible = true; schedule(); }
+    window.addEventListener('resize', () => apply(i));
+  });
+
+  // Contents rail: highlight the section in view.
+  const links = [...document.querySelectorAll('.toc a')];
+  if ('IntersectionObserver' in window && links.length) {
+    const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      links.forEach(a => a.classList.remove('here'));
+      const a = map.get(e.target.id); if (a) a.classList.add('here');
+    }), { rootMargin: '-30% 0px -60% 0px' });
+    document.querySelectorAll('main section[id]').forEach(s => io.observe(s));
+  }
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>NTP Organizer Manual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: wine-red title band, sticky contents rail on wide screens, each section = prose + a demo (steps beside an animated mock screen). */
+:root {
+  --bg: #f8f4f3; --surface: #ffffff; --ink: #241a1d; --muted: #6f6064; --line: #e6dbdc;
+  --accent: #6d1a36; --accent-soft: #f4e6ea; --accent-ink: #6d1a36; --on-accent: #ffffff;
+  --note-bg: #fff7e0; --note-ink: #5a4300; --warn-bg: #fdecef; --warn-ink: #8c1028;
+  /* The app itself is light-only, so the mock screens keep the app's own colours in both themes. */
+  --app-wine: #6d1a36; --app-bg: #faf7f5; --app-ink: #222222; --app-muted: #666666; --app-line: #dddddd;
+  --app-white: #ffffff; --app-green-bg: #e3f3e3; --app-green: #1e6b1e; --app-red-bg: #fde8ea; --app-red: #b00020;
+  --app-amber-bg: #fff1d6; --app-amber: #7a4a00; --app-gold: #b8901c; --app-silver: #8a9099; --app-bronze: #a5652e;
+  --frame: #2b2326; --tap: rgba(214, 51, 108, .55);
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
+    --accent: #e58aa8; --accent-soft: #3a2029; --accent-ink: #f3b3c7; --on-accent: #1d0d13;
+    --note-bg: #3a3018; --note-ink: #f4dc9a; --warn-bg: #3d1a22; --warn-ink: #ffb3c1;
+    --frame: #4a3d41; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
+  --accent: #e58aa8; --accent-soft: #3a2029; --accent-ink: #f3b3c7; --on-accent: #1d0d13;
+  --note-bg: #3a3018; --note-ink: #f4dc9a; --warn-bg: #3d1a22; --warn-ink: #ffb3c1;
+  --frame: #4a3d41; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-body); }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--accent-ink); }
+code, .mono { font-family: var(--font-mono); font-size: .92em; }
+code { background: var(--accent-soft); color: var(--accent-ink); padding: .08em .35em; border-radius: 4px; }
+kbd { font-family: var(--font-mono); font-size: .85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .35em; background: var(--surface); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Title band */
+.band { background: #6d1a36; color: #fff; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.band-inner { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 36px; display: grid; gap: 14px; }
+.eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.band h1 { font-size: clamp(32px, 5vw, 52px); font-weight: 800; letter-spacing: -.01em; }
+.band p { max-width: 62ch; font-size: 17px; opacity: .92; }
+.band .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.band .chip { font: 500 13px/1 var(--font-body); padding: 7px 10px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
+.band .chip b { font-family: var(--font-mono); font-weight: 600; }
+
+/* Page grid */
+.page { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 80px; display: grid; grid-template-columns: 1fr; gap: 32px; }
+@media (min-width: 1000px) { .page { grid-template-columns: 220px minmax(0, 1fr); } }
+.toc { display: none; }
+@media (min-width: 1000px) {
+  .toc { display: block; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; }
+}
+.toc h2 { font: 600 12px/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: t; }
+.toc a { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 6px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.35; }
+.toc a::before { counter-increment: t; content: counter(t); font: 600 12px/1.6 var(--font-mono); color: var(--muted); }
+.toc a:hover, .toc a.here { background: var(--accent-soft); color: var(--accent-ink); }
+.toc a.here::before { color: var(--accent-ink); }
+.toc li.extra a::before { content: "·"; counter-increment: none; }
+.mobile-toc { display: grid; gap: 8px; }
+@media (min-width: 1000px) { .mobile-toc { display: none; } }
+.mobile-toc summary { cursor: pointer; font-weight: 600; }
+.mobile-toc ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+
+main { min-width: 0; display: grid; gap: 64px; }
+section { display: grid; gap: 18px; scroll-margin-top: 20px; }
+.sec-head { display: grid; gap: 6px; }
+.sec-num { font: 600 13px/1 var(--font-mono); color: var(--accent-ink); letter-spacing: .04em; }
+section h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 750; }
+.lead { color: var(--muted); max-width: 68ch; font-size: 17px; }
+.prose { display: grid; gap: 12px; max-width: 70ch; }
+.prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+h3 { font-size: 19px; font-weight: 700; margin-top: 6px; }
+
+.note, .warn { border-radius: 10px; padding: 12px 14px; max-width: 70ch; display: grid; gap: 4px; }
+.note { background: var(--note-bg); color: var(--note-ink); }
+.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.note strong, .warn strong { font-weight: 700; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table.ref { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.ref th, table.ref td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ref tr:last-child td { border-bottom: 0; }
+table.ref th { font: 600 12px/1.3 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+
+.medals { display: flex; flex-wrap: wrap; gap: 8px; }
+.medal { display: inline-flex; align-items: center; gap: 6px; font: 600 14px/1 var(--font-body); padding: 7px 11px; border-radius: 999px; color: #fff; }
+.medal small { font: 500 12px/1 var(--font-mono); opacity: .9; }
+.m-gold { background: #b8901c; } .m-silver { background: #7c838c; } .m-bronze { background: #a5652e; } .m-none { background: #d9d4d5; color: #3b3336; }
+
+/* ---------- Demo: steps + animated screen ---------- */
+.demo { display: grid; gap: 20px; grid-template-columns: 1fr; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+@media (min-width: 760px) { .demo { grid-template-columns: minmax(0, 1fr) auto; padding: 22px; } }
+.demo-side { display: grid; gap: 14px; min-width: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); transition: background .25s, color .25s; }
+.steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--font-mono); border: 1px solid var(--line); color: var(--muted); transition: all .25s; }
+.steps li:hover { background: var(--bg); }
+.steps li.on { background: var(--accent-soft); color: var(--ink); }
+.steps li.on::before { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.steps b { color: var(--ink); font-weight: 600; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.controls button { font: 600 13px/1 var(--font-body); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.controls button:hover { border-color: var(--accent); color: var(--accent-ink); }
+.progress { flex: 1; min-width: 80px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+/* Device frames */
+.device { justify-self: center; background: var(--frame); border-radius: 30px; padding: 12px; box-shadow: 0 18px 40px -22px rgba(0,0,0,.5); width: min(320px, 100%); }
+.device.laptop { border-radius: 14px; padding: 10px 10px 16px; width: min(540px, 100%); }
+.device.editor { border-radius: 12px; padding: 8px; width: min(540px, 100%); }
+.screen { position: relative; overflow: hidden; background: var(--app-bg); color: var(--app-ink); border-radius: 20px; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 420px; }
+.laptop .screen { border-radius: 6px; min-height: 340px; }
+.editor .screen { border-radius: 6px; min-height: 300px; background: #ffffff; }
+
+/* Mock app pieces (copy of the real app's look, shrunk) */
+.a-head { background: var(--app-wine); color: var(--app-white); padding: 10px 12px; font-weight: 600; font-size: 12.5px; display: flex; justify-content: space-between; gap: 8px; }
+.a-body { padding: 10px 12px; display: grid; gap: 8px; }
+.a-h { font-weight: 700; font-size: 15px; }
+.a-card { background: var(--app-white); border: 1px solid var(--app-line); border-radius: 8px; padding: 9px; display: grid; gap: 6px; }
+.a-label { font-weight: 600; font-size: 11.5px; }
+.a-muted { color: var(--app-muted); font-size: 11.5px; }
+.a-in { border: 1px solid var(--app-line); border-radius: 6px; padding: 7px 8px; background: var(--app-white); min-height: 30px; font-size: 13px; color: var(--app-ink); display: flex; align-items: center; gap: 6px; }
+.a-in .ph { color: #aaa; }
+.a-in.focus { border-color: var(--app-wine); box-shadow: 0 0 0 2px rgba(109,26,54,.18); }
+.a-in.bad { background: var(--app-red-bg); border-color: var(--app-red); color: var(--app-red); }
+.a-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.a-btn { display: inline-block; padding: 7px 10px; border-radius: 6px; background: var(--app-wine); color: var(--app-white); font-weight: 600; font-size: 12px; border: 1px solid var(--app-wine); transition: transform .15s, filter .15s; }
+.a-btn.sec { background: var(--app-white); color: var(--app-wine); }
+.a-btn.danger { background: var(--app-red); border-color: var(--app-red); }
+.a-btn.off { opacity: .45; }
+.a-btn.ok { background: var(--app-green-bg); color: var(--app-green); border-color: var(--app-green); }
+.a-btn.press { transform: scale(.94); filter: brightness(.92); }
+.a-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.a-pill.open { background: var(--app-green-bg); color: var(--app-green); border: 1px solid var(--app-green); }
+.a-pill.closed { background: var(--app-red-bg); color: var(--app-red); border: 1px solid var(--app-red); }
+.a-pill.setup { background: #eeeeee; color: #555555; border: 1px solid #bbbbbb; }
+.a-pill.wait { background: #fff3c4; color: #5a4300; }
+.a-msg { background: #e3f3e3; color: var(--app-green); border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 600; }
+.a-msg.err { background: var(--app-red-bg); color: var(--app-red); }
+.a-id { font-family: Menlo, monospace; font-weight: 700; color: var(--app-wine); }
+.a-chk { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.a-box { width: 15px; height: 15px; border: 1.5px solid #888; border-radius: 3px; display: grid; place-items: center; background: var(--app-white); flex: none; }
+.a-box.on { background: var(--app-wine); border-color: var(--app-wine); }
+.a-box.on::after { content: ""; width: 7px; height: 4px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -1px); }
+.a-sel { border: 1px solid var(--app-line); border-radius: 5px; padding: 3px 6px; font-size: 11.5px; background: var(--app-white); display: inline-flex; justify-content: space-between; gap: 6px; min-width: 86px; }
+.a-sel::after { content: "▾"; color: #888; }
+.a-sel.fault { background: var(--app-amber-bg); border-color: #c77700; color: var(--app-amber); font-weight: 600; }
+.a-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.a-grid th, .a-grid td { border: 1px solid var(--app-line); padding: 4px; text-align: center; }
+.a-grid th { background: #f3eeee; }
+.a-grid .cell { display: grid; gap: 3px; justify-items: center; }
+.a-grid .num { border: 1px solid var(--app-line); border-radius: 4px; width: 46px; height: 22px; display: grid; place-items: center; background: var(--app-white); }
+.a-grid .num.focus { border-color: var(--app-wine); box-shadow: 0 0 0 2px rgba(109,26,54,.2); }
+.a-grid .a-sel { min-width: 0; width: 52px; font-size: 9.5px; padding: 1px 3px; }
+.a-grid tr.count td { background: #f3eeee; color: var(--app-wine); font-weight: 700; }
+.a-medal { display: inline-block; color: #fff; font-weight: 700; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; }
+.a-medal.g { background: var(--app-gold); } .a-medal.s { background: var(--app-silver); } .a-medal.b { background: var(--app-bronze); } .a-medal.n { background: #dddddd; color: #555555; }
+.a-order { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--app-line); font-size: 12px; }
+.a-order .a-id { min-width: 40px; }
+.a-mini { font-size: 10px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--app-wine); color: var(--app-wine); background: var(--app-white); }
+.a-dropdown { position: absolute; background: var(--app-white); border: 1px solid #bbbbbb; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.18); font-size: 12px; z-index: 3; overflow: hidden; }
+.a-dropdown div { padding: 5px 10px; }
+.a-dropdown .hl { background: var(--app-wine); color: var(--app-white); }
+.a-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: center; z-index: 4; }
+.a-overlay .box { background: var(--app-white); border-radius: 12px; padding: 14px 18px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.qr { display: grid; background: var(--app-white); padding: 4px; }
+.qr i { display: block; aspect-ratio: 1; }
+.qr i.d { background: #111111; }
+.a-now { background: var(--app-green-bg); border: 1px solid var(--app-green); border-radius: 8px; padding: 6px 8px; font-size: 12px; color: var(--app-green); font-weight: 600; }
+.a-wine { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--app-line); }
+.a-wine .a-id { font-size: 18px; min-width: 56px; }
+.a-wine .a-in { width: 60px; justify-content: center; }
+.a-wine.cur { background: var(--app-green-bg); border-radius: 6px; padding-left: 6px; }
+.a-wine.lock { opacity: .55; }
+.typing { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
+.caret { width: 1px; height: 14px; background: var(--app-ink); display: inline-block; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Apps Script editor mock */
+.ed-top { background: #f1f3f4; border-bottom: 1px solid #dadce0; padding: 6px 8px; display: flex; gap: 6px; align-items: center; font: 12px/1.2 system-ui, sans-serif; color: #3c4043; flex-wrap: wrap; }
+.ed-btn { padding: 4px 8px; border-radius: 4px; border: 1px solid #dadce0; background: #ffffff; color: #1a73e8; font-weight: 600; }
+.ed-fn { padding: 4px 8px; border-radius: 4px; border: 1px solid #dadce0; background: #ffffff; min-width: 140px; display: inline-flex; justify-content: space-between; gap: 6px; color: #3c4043; }
+.ed-fn::after { content: "▾"; color: #888; }
+.ed-code { font: 11.5px/1.6 Menlo, Consolas, monospace; color: #37474f; padding: 8px 12px; background: #ffffff; }
+.ed-code .k { color: #7b1fa2; } .ed-code .f { color: #1565c0; } .ed-code .c { color: #8a8a8a; }
+.ed-log { border-top: 1px solid #dadce0; background: #f8f9fa; font: 11px/1.55 Menlo, Consolas, monospace; color: #3c4043; padding: 8px 12px; display: grid; gap: 2px; }
+.ed-log .t { color: #888; }
+.ed-log .ok { color: #188038; } .ed-log .wn { color: #b06000; }
+.ed-side { display: grid; gap: 2px; font: 12px/1.3 system-ui, sans-serif; color: #3c4043; }
+
+/* Tap indicator */
+.tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--tap); pointer-events: none; z-index: 6; left: 50%; top: 50%; transition: left .45s cubic-bezier(.3,.7,.3,1), top .45s cubic-bezier(.3,.7,.3,1), opacity .2s; }
+.tap.pulse { animation: tap .7s ease-out .35s 1 both; }
+@keyframes tap { 0% { transform: scale(1); } 40% { transform: scale(.7); } 100% { transform: scale(1.5); opacity: .15; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tap, .steps li, .steps li::before { transition: none; }
+  .tap.pulse, .caret { animation: none; }
+}
+.foot { border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+
+.a-grid tr.imp td { background: #fff8e1; }
+
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="band-inner">
+    <span class="eyebrow">American Wine Society · National Tasting Project</span>
+    <h1>NTP Organizer Manual</h1>
+    <p>How to run your chapter's National Tasting with the NTP tasting app: set it up, let members score on their phones, reveal the results wine by wine, and enter paper score sheets.</p>
+    <div class="meta">
+      <span class="chip">Organizer page: <b>ntp-it-tech.github.io/ntp-tasting/organizer.html</b></span>
+      <span class="chip">Scores <b>0–20</b>, half points allowed</span>
+      <span class="chip">Wines <b>NTPA</b> → <b>NTPL</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#access">Get organizer access</a></li>
+      <li><a href="#signin">Sign in</a></li>
+      <li><a href="#create">Create a tasting and pick wines</a></li>
+      <li><a href="#link">Share the link and PIN</a></li>
+      <li><a href="#tasters">What your tasters do</a></li>
+      <li><a href="#scoring">Run the scoring</a></li>
+      <li><a href="#paper">Enter paper score sheets</a></li>
+      <li><a href="#results">Reveal and read the results</a></li>
+      <li><a href="#offline">No internet at your event</a></li>
+      <li><a href="#delete">Delete a tasting</a></li>
+      <li class="extra"><a href="#help">If something goes wrong</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <details class="mobile-toc">
+      <summary>Contents</summary>
+      <ol>
+        <li><a href="#access">Get organizer access</a></li>
+        <li><a href="#signin">Sign in</a></li>
+        <li><a href="#create">Create a tasting and pick wines</a></li>
+        <li><a href="#link">Share the link and PIN</a></li>
+        <li><a href="#tasters">What your tasters do</a></li>
+        <li><a href="#scoring">Run the scoring</a></li>
+        <li><a href="#paper">Enter paper score sheets</a></li>
+        <li><a href="#results">Reveal and read the results</a></li>
+        <li><a href="#offline">No internet at your event</a></li>
+        <li><a href="#delete">Delete a tasting</a></li>
+        <li><a href="#help">If something goes wrong</a></li>
+      </ol>
+    </details>
+
+    <section id="overview">
+      <div class="sec-head">
+        <span class="sec-num">The evening in one glance</span>
+        <h2>Before, during and after</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>When</th><th>You do</th><th>Your tasters do</th></tr>
+          <tr><td>Days before</td><td>Create the tasting, tick the wines you're pouring, save. Print the QR code if you like.</td><td>Nothing yet.</td></tr>
+          <tr><td>At the start</td><td>Show the QR code and PIN. Press <b>Open scoring</b>.</td><td>Scan, enter their name and the PIN, and join.</td></tr>
+          <tr><td>Each wine</td><td>Optionally pace them one wine at a time, and reveal each wine after it's scored.</td><td>Score 0–20, mark any fault, press <b>Save my scores</b>.</td></tr>
+          <tr><td>At the end</td><td>Press <b>Close scoring</b>, type in any paper sheets, then <b>Reveal all scores</b>.</td><td>See their own scores next to the chapter's and the national results.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="access">
+      <div class="sec-head">
+        <span class="sec-num">Section 1</span>
+        <h2>Get organizer access</h2>
+        <p class="lead">You only do this once. The NTP admin approves each organizer, so the tasting data stays with the right chapter.</p>
+      </div>
+      <div class="prose">
+        <ol>
+          <li>Open the organizer page and click <b>Request organizer access</b>, under the sign-in box.</li>
+          <li>Enter your name and email, and pick your chapter. If it isn't listed, type its name in <b>Anything we should know?</b></li>
+          <li>Just want to look around first? Pick <b>Just trying it out (my own private test chapter)</b>. You get a sandbox chapter that only you can see.</li>
+          <li>Press <b>Send request</b>. You'll get an email as soon as the admin approves you.</li>
+        </ol>
+      </div>
+      <div class="note"><strong>Everyone in your chapter sees the same tastings.</strong> If two people organize for the same chapter, both see and can run its tastings. You never see another chapter's.</div>
+    </section>
+
+    <section id="signin">
+      <div class="sec-head">
+        <span class="sec-num">Section 2</span>
+        <h2>Sign in with an emailed code</h2>
+        <p class="lead">There's no password. Each time you sign in on a new phone or computer, the app emails you a 6-digit code. You then stay signed in on that device for 30 days.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-email">Type <b>your email</b> (the one you registered with).</li>
+            <li data-tap=".t-send">Press <b>Email me a code</b>.</li>
+            <li data-tap=".t-code" data-ms="3000">Check your inbox. Type the <b>6-digit code</b>. It works for 10 minutes.</li>
+            <li data-tap=".t-signin">Press <b>Sign in</b>. Your chapter's tastings appear.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device"><div class="screen">
+          <div class="a-head"><span data-in="1 2 3">Organizer</span><span data-in="4" hidden>Hudson — Pat Rivera</span></div>
+          <div class="a-body" data-in="1 2 3">
+            <div class="a-h">Organizer sign-in</div>
+            <div class="a-label">Email</div>
+            <div class="a-in t-email" data-cls="focus:1"><span data-in="1" class="ph">you@example.org</span><span data-in="2 3" hidden>pat@hudsonwine.org</span></div>
+            <div data-in="1 2"><span class="a-btn t-send" data-cls="press:2">Email me a code</span></div>
+            <div data-in="3" hidden class="a-card">
+              <div class="a-msg">Code sent to pat@hudsonwine.org</div>
+              <div class="a-label">6-digit code</div>
+              <div class="a-in t-code focus"><span class="mono">482 913</span><span class="caret"></span></div>
+              <div><span class="a-btn t-signin">Sign in</span></div>
+              <div class="a-muted">Didn't get it? <u>Email me a code again</u></div>
+            </div>
+            <div class="a-muted" data-in="1 2">Not registered yet? <u>Request organizer access</u></div>
+          </div>
+          <div class="a-body" data-in="4" hidden>
+            <div class="a-h">Your tastings</div>
+            <div class="a-card"><b>2027-10-14 · setup</b><span class="a-muted">Open ›</span></div>
+            <div class="a-label">New tasting date</div>
+            <div class="a-in">mm/dd/yyyy</div>
+            <div><span class="a-btn">Create tasting</span></div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>No code?</strong> Look in spam or junk. Codes come from the NTP-IT account with <code>[NTP-IT]</code> at the start of the subject. You can ask for 5 codes an hour.</div>
+    </section>
+
+    <section id="create">
+      <div class="sec-head">
+        <span class="sec-num">Section 3</span>
+        <h2>Create a tasting and pick the wines</h2>
+        <p class="lead">One tasting = one evening. The wines are labelled by their national ID, <code>NTPA</code> to <code>NTPL</code>, everywhere: on phones, on the score sheet and in the results. Tasters never see the names until you reveal them.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-date">Pick the <b>date</b> under "New tasting date".</li>
+            <li data-tap=".t-create">Press <b>Create tasting</b>. Its page opens.</li>
+            <li data-tap=".t-tick" data-ms="3000">In <b>1. Wines</b>, tick each wine you're pouring. Each one drops into the standard order NTPA → NTPL.</li>
+            <li data-tap=".t-up">Pouring in a different order? Use <b>↑</b> and <b>↓</b>. The top wine is poured first.</li>
+            <li data-tap=".t-save">Press <b>Save wines</b>. Nothing reaches tasters until you save.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>Hudson — Pat Rivera</span><span data-in="3 4 5" hidden>← All tastings</span></div>
+          <div class="a-body" data-in="1 2">
+            <div class="a-h">Your tastings</div>
+            <div class="a-muted">No tastings yet.</div>
+            <div class="a-label">New tasting date</div>
+            <div class="a-in t-date" data-cls="focus:1"><span data-in="1" class="ph">mm/dd/yyyy</span><span data-in="2" hidden>10/14/2027</span></div>
+            <div><span class="a-btn t-create" data-cls="press:2">Create tasting</span></div>
+          </div>
+          <div class="a-body" data-in="3 4 5" hidden>
+            <div class="a-h">Tasting 2027-10-14</div>
+            <div class="a-card">
+              <div><b>1. Wines</b> <span class="a-muted">(tick the wines you're pouring)</span></div>
+              <div class="a-row" style="gap:10px 14px">
+                <span class="a-chk t-tick"><span class="a-box" data-on="3 4 5"></span><span class="a-id">NTPA</span></span>
+                <span class="a-chk"><span class="a-box" data-on="3 4 5"></span><span class="a-id">NTPB</span></span>
+                <span class="a-chk"><span class="a-box" data-on="3 4 5"></span><span class="a-id">NTPC</span></span>
+                <span class="a-chk"><span class="a-box"></span><span class="a-id">NTPD</span></span>
+                <span class="a-chk"><span class="a-box"></span><span class="a-id">NTPE</span></span>
+                <span class="a-chk"><span class="a-box"></span><span class="a-id">NTPF</span></span>
+              </div>
+              <div class="a-muted">Tasting order — top is poured first</div>
+              <div data-in="3">
+                <div class="a-order"><span class="a-id">NTPA</span><span class="a-mini">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+                <div class="a-order"><span class="a-id">NTPB</span><span class="a-mini">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+                <div class="a-order"><span class="a-id">NTPC</span><span class="a-mini t-up">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+              </div>
+              <div data-in="4 5" hidden>
+                <div class="a-order"><span class="a-id">NTPA</span><span class="a-mini">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+                <div class="a-order"><span class="a-id">NTPC</span><span class="a-mini t-up">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+                <div class="a-order"><span class="a-id">NTPB</span><span class="a-mini">↑</span><span class="a-mini">↓</span><span class="a-mini">✕</span></div>
+              </div>
+              <div><span class="a-btn t-save" data-cls="press:5">Save wines</span></div>
+              <div class="a-msg" data-in="5" hidden>Wines saved</div>
+            </div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>Bought your wines through the NTP order page?</strong> When you create a tasting, the wines your chapter ordered are already ticked. Check them and press <b>Save wines</b>.</div>
+    </section>
+
+    <section id="link">
+      <div class="sec-head">
+        <span class="sec-num">Section 4</span>
+        <h2>Share the tasting link and PIN</h2>
+        <p class="lead">Card <b>2. Tasting link for members</b> holds everything your tasters need: a link, a QR code that opens it, and a 4-digit PIN. Members don't need an account or a password.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-copy">Press <b>Copy link</b> to paste it into an email or text. The button turns green and reads <b>Copied ✓</b>.</li>
+            <li data-tap=".t-show" data-ms="3200">At the event, press <b>Show QR full screen</b> and put it on the projector or TV. Click anywhere or press <kbd>Esc</kbd> to close it.</li>
+            <li data-tap=".t-dl">Prefer paper? <b>Download QR</b> saves a picture with the QR code and the PIN to print for the tables.</li>
+            <li data-tap=".t-new">If the link gets out to the wrong people, <b>New link + PIN</b> replaces both. The old ones stop working.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>Hudson — Pat Rivera</span><span>← All tastings</span></div>
+          <div class="a-body">
+            <div class="a-card">
+              <div><b>2. Tasting link for members</b> — PIN <b data-in="1 2 3">1481</b><b data-in="4" hidden>7302</b></div>
+              <div class="a-row" style="align-items:flex-start;flex-wrap:nowrap">
+                <div class="qr" data-size="78"></div>
+                <div style="display:grid;gap:6px;min-width:0">
+                  <div class="a-in" style="font-size:11px;overflow:hidden;white-space:nowrap">…/score.html?e=EVTMX68PMC6&amp;t=6PVk2E…</div>
+                  <div class="a-row">
+                    <span class="a-btn sec t-copy" data-cls="ok:1"><span data-in="1">Copied ✓</span><span data-in="2 3 4" hidden>Copy link</span></span>
+                    <span class="a-btn sec t-show">Show QR full screen</span>
+                    <span class="a-btn sec t-dl" data-cls="press:3">Download QR</span>
+                    <span class="a-btn sec t-new" data-cls="press:4">New link + PIN</span>
+                  </div>
+                </div>
+              </div>
+              <div class="a-msg" data-in="3" hidden>Saved “Tasting 2027-10-14 QR.png”</div>
+            </div>
+          </div>
+          <div class="a-overlay" data-in="2" hidden>
+            <div class="box"><b style="font-size:20px">Scan to score</b><div class="qr" data-size="150"></div><b style="font-size:20px">PIN 1481</b><span class="a-muted">Click anywhere or press Esc to close</span></div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>Say the PIN out loud too.</strong> Phones ask for it when people join. The link alone isn't enough, which keeps strangers out.</div>
+    </section>
+
+    <section id="tasters">
+      <div class="sec-head">
+        <span class="sec-num">Section 5</span>
+        <h2>What your tasters do</h2>
+        <p class="lead">Tasters use their own phone's camera. Nothing to install, no sign-in, no permission prompts. This is the screen they see, so you can walk them through it.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-name">Scan the QR code. Type a <b>first name or seat number</b> and the <b>PIN</b>.</li>
+            <li data-tap=".t-judge">AWS Certified Wine Judges tick <b>I am an AWS Certified Wine Judge</b>. Judges' scores are kept separate.</li>
+            <li data-tap=".t-join">Press <b>Join</b>.</li>
+            <li data-tap=".t-score">Type a score from <b>0 to 20</b> for each wine. Half points like 16.5 are fine.</li>
+            <li data-tap=".t-cond" data-ms="3000">If a wine seems faulty, change <b>Sound</b> to the fault: Corked, Oxidized, VA, Reduced, Brett, Heat Damaged or Other.</li>
+            <li data-tap=".t-save">Press <b>Save my scores</b>. Scores can be changed until you close scoring or reveal that wine.</li>
+            <li data-tap=".t-bad" data-ms="3000">A score above 20 turns the box red, and Save stays grey until it's fixed.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device"><div class="screen">
+          <div class="a-head"><span>NTP Tasting</span></div>
+          <div class="a-body" data-in="1 2 3">
+            <div class="a-h">Join the tasting</div>
+            <div class="a-label">Your first name or seat number</div>
+            <div class="a-in t-name" data-cls="focus:1">Maria</div>
+            <div class="a-label">Event PIN (announced by your organizer)</div>
+            <div class="a-in">1481</div>
+            <span class="a-chk t-judge"><span class="a-box" data-on="2 3"></span>I am an AWS Certified Wine Judge</span>
+            <div><span class="a-btn t-join" data-cls="press:3">Join</span></div>
+          </div>
+          <div class="a-body" data-in="4 5 6 7" hidden>
+            <div class="a-h">Your scores</div>
+            <div class="a-muted">Score each wine from 0 to 20.</div>
+            <div class="a-wine"><span class="a-id">NTPA</span><span class="a-in t-score" data-cls="focus:4">17.5</span><span class="a-sel t-cond" data-cls="fault:5,6,7"><span data-in="4">Sound</span><span data-in="5 6 7" hidden>Corked</span></span></div>
+            <div class="a-wine"><span class="a-id">NTPB</span><span class="a-in t-bad" data-cls="bad:7"><span data-in="7" hidden>25</span><span data-in="4 5 6">16</span></span><span class="a-sel">Sound</span></div>
+            <div class="a-wine"><span class="a-id">NTPC</span><span class="a-in"><span class="ph">–</span></span><span class="a-sel">Sound</span></div>
+            <div class="a-msg err" data-in="7" hidden>Scores must be between 0 and 20. Fix the red box to save.</div>
+            <div class="a-row"><span class="a-btn t-save" data-cls="press:6 off:7">Save my scores</span><span class="a-muted" data-in="6" hidden>Saved 2 score(s). You can change them until scoring closes.</span></div>
+          </div>
+          <div class="a-dropdown" data-in="5" hidden style="right:14px;top:122px">
+            <div>Sound</div><div class="hl">Corked</div><div>Oxidized</div><div>VA</div><div>Reduced</div><div>Brett</div><div>Heat Damaged</div><div>Other</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>Phone closed, battery died, or lost connection?</strong> Scores are kept on the phone and sent when it reconnects. Opening the link again on the same phone picks up where they left off. To score as a different person on the same phone, they tap <b>Join as someone else</b>.</div>
+    </section>
+
+    <section id="scoring">
+      <div class="sec-head">
+        <span class="sec-num">Section 6</span>
+        <h2>Run the scoring</h2>
+        <p class="lead">Card <b>3. Scoring</b> is your control panel. Phones follow it by themselves within about 15 seconds. Nobody needs to refresh.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-open">Press <b>Open scoring</b>. The status turns green: tasters can score.</li>
+            <li data-tap=".t-one" data-ms="3000">To pace the room, press <b>Score one wine at a time</b>. Phones show only the current wine. Earlier wines are locked, later ones hidden.</li>
+            <li data-tap=".t-reveal" data-ms="3000">When everyone has scored it, press <b>Reveal this wine</b>. Phones show its name, medal and averages, and lock its score.</li>
+            <li data-tap=".t-next">Press <b>Proceed to next wine ▶</b>. Phones move on (Android phones also buzz). <b>◀ Back</b> goes back a wine.</li>
+            <li data-tap=".t-close">At the end, press <b>Close scoring</b>. The status turns red and phones stop accepting scores.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>Hudson — Pat Rivera</span><span>← All tastings</span></div>
+          <div class="a-body">
+            <div class="a-card">
+              <div><b>3. Scoring</b> — status:
+                <span class="a-pill setup" data-in="1">setup</span>
+                <span class="a-pill open" data-in="2 3 4" hidden>open</span>
+                <span class="a-pill closed" data-in="5" hidden>closed</span></div>
+              <div class="a-row">
+                <span class="a-btn ok t-open" data-cls="press:1">Open scoring</span>
+                <span class="a-btn sec t-close" data-cls="press:5">Close scoring</span>
+                <span class="a-btn sec">Reveal all scores</span>
+              </div>
+              <div data-in="1 2"><span class="a-btn sec t-one" data-cls="press:2">Score one wine at a time</span></div>
+              <div data-in="3 4" hidden class="a-card" style="background:#fbf8f8">
+                <div class="a-now"><span data-in="3">Now scoring NTPA (1 of 3)</span><span data-in="4" hidden>Now scoring NTPC (2 of 3)</span></div>
+                <div class="a-muted"><span data-in="3">11 of 12 taster(s) have scored NTPA.</span><span data-in="4" hidden>0 of 12 taster(s) have scored NTPC.</span></div>
+                <div class="a-row">
+                  <span class="a-btn sec">◀ Back</span>
+                  <span class="a-btn sec t-reveal" data-cls="press:3"><span data-in="3">Reveal this wine</span><span data-in="4" hidden>Reveal this wine</span></span>
+                  <span class="a-btn t-next" data-cls="press:4">Proceed to next wine ▶</span>
+                  <span class="a-btn sec">All wines at once</span>
+                </div>
+              </div>
+              <div class="a-msg" data-in="3" hidden>NTPA revealed — tasters will see it within 15 seconds.</div>
+              <div class="a-msg err" data-in="5" hidden>Status: closed</div>
+            </div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="prose">
+        <h3>Good to know</h3>
+        <ul>
+          <li><b>All wines at once</b> is the default: tasters can score every wine whenever they like. Use it if you pour everything together.</li>
+          <li>A greyed-out button always has a note under it saying why. Usually the wines haven't been saved yet.</li>
+          <li>Changed your mind about a reveal? In <b>Results</b>, press <b>Hide</b> next to the wine.</li>
+          <li>Closed by mistake? Press <b>Open scoring</b> again.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="paper">
+      <div class="sec-head">
+        <span class="sec-num">Section 7</span>
+        <h2>Enter paper score sheets</h2>
+        <p class="lead">Some members prefer paper, and some chapters have no internet. The <b>Enter scores</b> grid takes paper scores at any time, and it's never restricted by one-at-a-time pacing. Phone scores appear in the same grid as they arrive.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-add">Press <b>Add taster</b> for each sheet, and type the taster's name or seat.</li>
+            <li data-tap=".t-c1">Type the first score, then press <kbd>Tab</kbd>.</li>
+            <li data-tap=".t-c2"><kbd>Tab</kbd> jumps straight to the next wine's score, skipping the dropdowns, so a pile of sheets goes quickly.</li>
+            <li data-tap=".t-cs" data-ms="3000">Only when a sheet marks a fault, click the dropdown under that score and pick it. It turns amber.</li>
+            <li data-tap=".t-judge">Tick <b>Judge</b> for AWS Certified Wine Judges.</li>
+            <li data-tap=".t-save">Press <b>Save scores</b>. The <b>Scored</b> row counts each wine.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>Hudson — Pat Rivera</span><span>← All tastings</span></div>
+          <div class="a-body">
+            <div><b>Enter scores</b> <span class="a-muted">(from paper sheets, or live)</span></div>
+            <div class="a-muted">12 taster(s) joined · 9 have scored all 3 wines.</div>
+            <div style="overflow:hidden">
+            <table class="a-grid">
+              <tr><th>Taster</th><th>Judge</th><th class="a-id">NTPA</th><th class="a-id">NTPC</th><th class="a-id">NTPB</th></tr>
+              <tr class="count"><td>Scored</td><td></td><td><span data-in="1 2 3 4 5">11</span><span data-in="6" hidden>12</span></td><td><span data-in="1 2 3 4 5">10</span><span data-in="6" hidden>11</span></td><td>9</td></tr>
+              <tr><td>Maria</td><td><span class="a-box" style="margin:auto"></span></td><td><div class="cell"><span class="num">17.5</span><span class="a-sel fault">Corked</span></div></td><td><div class="cell"><span class="num">16</span><span class="a-sel">Sound</span></div></td><td><div class="cell"><span class="num">15</span><span class="a-sel">Sound</span></div></td></tr>
+              <tr><td><span class="a-in" style="min-height:22px;padding:2px 6px;font-size:11px">Seat 14</span></td><td><span class="a-box t-judge" data-on="5 6" style="margin:auto"></span></td>
+                <td><div class="cell"><span class="num t-c1" data-cls="focus:2"><span data-in="2 3 4 5 6" hidden>16</span></span><span class="a-sel">Sound</span></div></td>
+                <td><div class="cell"><span class="num t-c2" data-cls="focus:3"><span data-in="3 4 5 6" hidden>14.5</span></span><span class="a-sel t-cs" data-cls="fault:4,5,6"><span data-in="1 2 3">Sound</span><span data-in="4 5 6" hidden>Brett</span></span></div></td>
+                <td><div class="cell"><span class="num"></span><span class="a-sel">Sound</span></div></td></tr>
+            </table>
+            </div>
+            <div class="a-row"><span class="a-btn sec t-add" data-cls="press:1">Add taster</span><span class="a-btn t-save" data-cls="press:6">Save scores</span></div>
+            <div class="a-msg" data-in="6" hidden>Saved 2 score(s)</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="note"><strong>Live updates pause while you type.</strong> The grid refreshes itself every 10 seconds while scoring is open, but never while you're editing, so you can't lose what you typed. It picks up again after <b>Save scores</b>.</div>
+    </section>
+
+    <section id="results">
+      <div class="sec-head">
+        <span class="sec-num">Section 8</span>
+        <h2>Reveal and read the results</h2>
+        <p class="lead">You see the <b>Results</b> table all evening, even when tasters can't. When you're ready, press <b>Reveal all scores</b>. Within about 15 seconds, each phone shows the taster's own scores next to the chapter's and the national results.</p>
+      </div>
+      <figure class="demo">
+        <div class="demo-side">
+          <ol class="steps">
+            <li data-tap=".t-hidden">Before the reveal, each wine says <b>Hidden</b>, or <b>✓ Revealed</b> if you revealed it on its own.</li>
+            <li data-tap=".t-all" data-ms="3000">Press <b>Reveal all scores</b> and confirm. Every wine is revealed.</li>
+            <li data-tap=".t-medal" data-ms="3400">Read across: medal, chapter average, Certified Wine Judges' results (shaded), national results and any faults reported.</li>
+          </ol>
+          <div class="controls"><button type="button" data-prev>◀</button><button type="button" data-play>Pause</button><button type="button" data-next>▶</button><span class="progress"><i></i></span></div>
+        </div>
+        <div class="device laptop"><div class="screen">
+          <div class="a-head"><span>Hudson — Pat Rivera</span><span>← All tastings</span></div>
+          <div class="a-body">
+            <div class="a-row"><b>3. Scoring</b> — status: <span class="a-pill closed" data-in="1">closed</span><span class="a-pill open" data-in="2 3" hidden>revealed</span><span class="a-btn sec t-all" data-cls="press:2">Reveal all scores</span></div>
+            <div><b>Results</b></div>
+            <div style="overflow:hidden">
+            <table class="a-grid">
+              <tr><th></th><th>Avg</th><th>Medal (avg)</th><th style="background:#efe7ea">Judge avg</th><th>National avg</th><th>Faults</th><th></th></tr>
+              <tr><td class="a-id">NTPA</td><td>16.8</td><td class="t-medal"><span class="a-medal g">Gold</span> 17.6</td><td style="background:#f6f0f2">17.2</td><td>16.4</td><td style="color:#7a4a00;font-weight:600">Corked 1</td><td class="t-hidden"><span data-in="1" class="a-muted">Hidden</span><span data-in="2 3" hidden style="color:#1e6b1e;font-weight:600">✓ Revealed</span></td></tr>
+              <tr><td class="a-id">NTPC</td><td>15.3</td><td><span class="a-medal s">Silver</span> 15.6</td><td style="background:#f6f0f2">15.0</td><td>15.7</td><td>–</td><td><span data-in="1" class="a-muted">Hidden</span><span data-in="2 3" hidden style="color:#1e6b1e;font-weight:600">✓ Revealed</span></td></tr>
+              <tr><td class="a-id">NTPB</td><td>13.9</td><td><span class="a-medal b">Bronze</span> 13.8</td><td style="background:#f6f0f2">–</td><td>14.2</td><td>Brett 1</td><td><span data-in="1" class="a-muted">Hidden</span><span data-in="2 3" hidden style="color:#1e6b1e;font-weight:600">✓ Revealed</span></td></tr>
+            </table>
+            </div>
+            <div class="a-msg" data-in="2" hidden>Status: revealed</div>
+          </div>
+        </div></div>
+      </figure>
+      <div class="prose">
+        <h3>How medals work</h3>
+        <p>Every score falls into a range. A wine gets the medal of the range that <b>most people scored it in</b>. The number beside the medal is the average of only those scores. If two ranges tie, the wine gets the higher medal.</p>
+      </div>
+      <div class="medals">
+        <span class="medal m-gold">Gold <small>17–20</small></span>
+        <span class="medal m-silver">Silver <small>15–16.99</small></span>
+        <span class="medal m-bronze">Bronze <small>13–14.99</small></span>
+        <span class="medal m-none">No Medal <small>below 13</small></span>
+      </div>
+      <div class="prose">
+        <ul>
+          <li><b>Certified Wine Judges</b> are counted separately. The chapter averages and medals are for everyone else, and judges get their own shaded columns.</li>
+          <li><b>National results</b> include every chapter that has scored so far and update every 10 minutes, so they keep moving through the season.</li>
+          <li><b>Faults</b> show how many people marked each wine as something other than Sound. Faults don't change the scores.</li>
+          <li>All numbers are shown to one decimal place.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="offline">
+      <div class="sec-head">
+        <span class="sec-num">Section 9</span>
+        <h2>No internet at your event</h2>
+        <p class="lead">You can still take part. Score on paper on the night and type the scores in afterwards. They count nationally the same as phone scores.</p>
+      </div>
+      <div class="prose">
+        <ol>
+          <li>Before the event, create the tasting and save the wines as usual.</li>
+          <li>Under <b>Offline kit</b>, press <b>Download presentation + score sheet (PDF)</b>. You get the presentation for only your wines, in your order, and a printable score sheet with a column per wine.</li>
+          <li>On the night, members write a score from 0 to 20 for each wine, plus the fault if a wine seems faulty.</li>
+          <li>Afterwards, sign in, open the tasting, and type each sheet into <b>Enter scores</b> (Section 7). Then <b>Close scoring</b> and <b>Reveal all scores</b> so members can look up the results later.</li>
+        </ol>
+      </div>
+      <div class="note"><strong>The offline kit is available once the season's slide deck is ready.</strong> If the download button reports an error, use the score sheet from the NTP materials, and ask the admin.</div>
+    </section>
+
+    <section id="delete">
+      <div class="sec-head">
+        <span class="sec-num">Section 10</span>
+        <h2>Delete a tasting</h2>
+        <p class="lead">For test runs and mistakes. The red <b>Delete tasting</b> card is at the bottom of each tasting's page.</p>
+      </div>
+      <div class="prose">
+        <ul>
+          <li>It removes the tasting completely: its wines, tasters and every score. That also takes its scores out of the national results. It can't be undone.</li>
+          <li>For a real chapter, you type the tasting's date (for example <code>2027-10-14</code>) in the box to confirm. For a private test chapter, one confirmation is enough.</li>
+        </ul>
+      </div>
+      <div class="warn"><strong>Only delete a real tasting if it was created by mistake.</strong> Your chapter's scores are part of the national results that every other chapter sees.</div>
+    </section>
+
+    <section id="help">
+      <div class="sec-head">
+        <span class="sec-num">Reference</span>
+        <h2>If something goes wrong</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ref">
+          <tr><th>What you see</th><th>What to do</th></tr>
+          <tr><td>The sign-in code doesn't arrive</td><td>Check spam or junk for a subject starting <code>[NTP-IT]</code>. After 5 requests in an hour, wait an hour.</td></tr>
+          <tr><td>"Not approved. Please register or contact admin…"</td><td>Your access isn't active. Use <b>Request organizer access</b>, or contact the admin through the support link in the message.</td></tr>
+          <tr><td><b>Score one wine at a time</b> is grey</td><td>Save the wines first (card 1), then open scoring.</td></tr>
+          <tr><td>A taster's phone says scoring is closed</td><td>You closed it, or haven't opened it yet. Press <b>Open scoring</b>.</td></tr>
+          <tr><td>A taster sees someone else's scores</td><td>Two people used the same phone or browser. Tap <b>Join as someone else</b>.</td></tr>
+          <tr><td>Phones don't show the next wine yet</td><td>Give it up to 15 seconds. Phones check in by themselves.</td></tr>
+          <tr><td>Grid shows "Live updates paused while you edit"</td><td>Press <b>Save scores</b>, and updates resume.</td></tr>
+          <tr><td>The QR code opens an error on phones</td><td>Make sure you opened the organizer page from the address at the top of this manual, not from a saved copy or a local file.</td></tr>
+          <tr><td>Anything else</td><td>Contact the NTP admin. Include your chapter, the tasting date and a screenshot.</td></tr>
+        </table>
+      </div>
+      <div class="foot">
+        <span>NTP tasting app · 2027 season. Organizer page: ntp-it-tech.github.io/ntp-tasting/organizer.html</span>
+        <span>The screens in this manual are illustrations with made-up names and scores.</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Fake QR codes: finder squares in three corners + a fixed pseudo-random fill.
+  document.querySelectorAll('.qr').forEach((q, qi) => {
+    const n = 21, size = Number(q.dataset.size || 84);
+    q.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    q.style.width = size + 'px';
+    let seed = 7 + qi * 13;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const finder = (r, c) => {
+      for (const [R, C] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+        if (r >= R && r < R + 7 && c >= C && c < C + 7) {
+          const y = r - R, x = c - C;
+          return (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)) ? 1 : 0;
+        }
+      }
+      return -1;
+    };
+    let html = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const f = finder(r, c);
+      html += `<i class="${(f === 1 || (f === -1 && rnd() > .52)) ? 'd' : ''}"></i>`;
+    }
+    q.innerHTML = html;
+  });
+
+  // Demos: each <li data-tap="selector" data-ms="2600"> is a step. Inside the screen,
+  // [data-in="1 3"] shows only on those steps; [data-on="2 3"] gets class .on, [data-cls="press:2 focus:1"] toggles classes.
+  document.querySelectorAll('.demo').forEach(demo => {
+    const screen = demo.querySelector('.screen');
+    const steps = [...demo.querySelectorAll('.steps li')];
+    const bar = demo.querySelector('.progress i');
+    const playBtn = demo.querySelector('[data-play]');
+    const tap = document.createElement('span');
+    tap.className = 'tap'; tap.hidden = true; screen.appendChild(tap);
+    let i = 0, timer = null, playing = !reduce, visible = false;
+
+    const nums = v => String(v || '').split(/\s+/).filter(Boolean).map(Number);
+    function apply(n) {
+      const s = n + 1;
+      screen.dataset.s = s;
+      screen.querySelectorAll('[data-in]').forEach(el => el.hidden = !nums(el.dataset.in).includes(s));
+      screen.querySelectorAll('[data-on]').forEach(el => el.classList.toggle('on', nums(el.dataset.on).includes(s)));
+      screen.querySelectorAll('[data-cls]').forEach(el => el.dataset.cls.split(/\s+/).forEach(pair => {
+        const [cls, list] = pair.split(':');
+        el.classList.toggle(cls, String(list).split(',').map(Number).includes(s));
+      }));
+      steps.forEach((li, k) => { li.classList.toggle('on', k === n); li.setAttribute('aria-current', k === n ? 'step' : 'false'); });
+      requestAnimationFrame(() => {
+        const sel = steps[n] && steps[n].dataset.tap;
+        const t = sel && screen.querySelector(sel);
+        if (!t || t.offsetParent === null) { tap.hidden = true; return; }
+        const a = screen.getBoundingClientRect(), b = t.getBoundingClientRect();
+        tap.hidden = false;
+        tap.style.left = (b.left - a.left + b.width / 2) + 'px';
+        tap.style.top = (b.top - a.top + b.height / 2) + 'px';
+        tap.classList.remove('pulse'); void tap.offsetWidth;
+        if (!reduce) tap.classList.add('pulse');
+      });
+      if (bar) bar.style.width = ((n + 1) / steps.length * 100) + '%';
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing || !visible) return;
+      const ms = Number(steps[i].dataset.ms || 2600);
+      timer = setTimeout(() => { i = (i + 1) % steps.length; apply(i); schedule(); }, ms);
+    }
+    function setPlaying(p) {
+      playing = p;
+      if (playBtn) playBtn.textContent = p ? 'Pause' : 'Play';
+      schedule();
+    }
+    steps.forEach((li, k) => {
+      li.tabIndex = 0;
+      const pick = () => { i = k; apply(i); setPlaying(false); };
+      li.addEventListener('click', pick);
+      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
+    if (playBtn) playBtn.addEventListener('click', () => setPlaying(!playing));
+    const prev = demo.querySelector('[data-prev]'), next = demo.querySelector('[data-next]');
+    if (prev) prev.addEventListener('click', () => { i = (i - 1 + steps.length) % steps.length; apply(i); setPlaying(false); });
+    if (next) next.addEventListener('click', () => { i = (i + 1) % steps.length; apply(i); setPlaying(false); });
+
+    apply(0);
+    if (playBtn) playBtn.textContent = playing ? 'Pause' : 'Play';
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; schedule(); }), { threshold: .35 }).observe(demo);
+    } else { visible = true; schedule(); }
+    window.addEventListener('resize', () => apply(i));
+  });
+
+  // Contents rail: highlight the section in view.
+  const links = [...document.querySelectorAll('.toc a')];
+  if ('IntersectionObserver' in window && links.length) {
+    const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      links.forEach(a => a.classList.remove('here'));
+      const a = map.get(e.target.id); if (a) a.classList.add('here');
+    }), { rootMargin: '-30% 0px -60% 0px' });
+    document.querySelectorAll('main section[id]').forEach(s => io.observe(s));
+  }
+})();
+
+</script>
+</body>
+</html>
