@@ -93,3 +93,14 @@ select.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00;
 
 /* Columns kept in the code but hidden for now (n, SD, Rank) — remove this rule to show them again */
 .hide-col { display: none; }
+
+/* Score grid: compact columns so more wines fit across without scrolling */
+#grid { width: auto; }
+#grid th, #grid td { padding: 4px; }
+#grid td:first-child { width: 130px; }
+#grid .tname { width: 130px; padding: 6px; font-size: 15px; }
+#grid td.score-cell { width: 78px; }
+#grid td.score-cell input { width: 78px; padding: 5px 2px; font-size: 15px; }
+#grid select.cond { width: 78px; font-size: 11px; }
+
+button.copied { background: #e3f3e3; border-color: #2e7d32; color: #1b5e20; }

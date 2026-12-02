@@ -349,7 +349,14 @@ document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => 
         current.status = d.status; renderStatus(); renderCount(); loadStats(true); msg('Status: ' + d.status); }
   catch (e) { msg(e.message, true); }
 });
-$('#copyLink').onclick = () => { navigator.clipboard.writeText($('#evLink').value); msg('Link copied'); };
+$('#copyLink').onclick = async () => {
+  const b = $('#copyLink');
+  try { await navigator.clipboard.writeText($('#evLink').value); }
+  catch { $('#evLink').select(); return msg('Couldn\'t copy automatically — the link is selected, press ⌘C / Ctrl+C', true); }
+  b.textContent = 'Copied ✓'; b.classList.add('copied');
+  clearTimeout(b.reset);
+  b.reset = setTimeout(() => { b.textContent = 'Copy link'; b.classList.remove('copied'); }, 2000);
+};
 $('#newLink').onclick = async () => {
   if (!confirm('The old link and PIN will stop working. Continue?')) return;
   try { const d = await orgApi('newJoinLink', { eventId: current.eventId }); await openEvent(current.eventId);
