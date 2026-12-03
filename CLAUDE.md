@@ -139,6 +139,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 5. Level-3 access: personal member links emailed from a roster
 6. Import of scores from old-style chapter spreadsheets, if needed
 7. Handoff guide for a non-developer successor ("Running NTP")
+8. Maybe, after the first season: photo of a paper score sheet → AI vision model pre-fills the grid as an unsaved draft (unsure cells highlighted) → organizer checks and saves. Plain OCR rejected (poor on handwriting; every cell needs checking anyway). Decide based on how many chapters used paper and how long entry took.
 
 ## Conventions
 - Never hard-code IDs in code; use Script Properties.
