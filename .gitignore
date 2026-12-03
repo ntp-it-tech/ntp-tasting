@@ -5,3 +5,5 @@ node_modules/
 # Script IDs are not secret, but keep them out of a public repo anyway
 dev/.clasp.json
 prod/.clasp.json
+# Manuals: served only to signed-in organizers (admin manual: admin only) via getManual — never public
+src/Manual*.html

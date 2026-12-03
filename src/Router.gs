@@ -44,6 +44,7 @@ const ACTIONS = {
   getKit:        { fn: (p, ctx) => getKit(p, ctx),       auth: 'organizer' },
   getEventAdmin: { fn: (p, ctx) => getEventAdmin(p, ctx), auth: 'organizer' },
   getPresenter:  { fn: (p, ctx) => getPresenter(p, ctx), auth: 'organizer' },
+  getManual:     { fn: (p, ctx) => getManual(p, ctx),    auth: 'organizer' },  // admin manual: admin only
 
   // Taster actions (event link + PIN / member token)
   joinEvent:     { fn: (p, ctx) => joinEvent(p, ctx),    auth: 'taster' },

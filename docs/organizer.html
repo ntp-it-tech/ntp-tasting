@@ -111,6 +111,8 @@
     <button class="secondary" id="manageOrgs" hidden>Manage organizers <span id="pendingBadge"></span></button>
     <button class="secondary" id="manageWines" hidden>Manage wines</button>
     <button class="secondary" id="wineOrders" hidden>Wine orders <span id="ordersBadge"></span></button>
+    <button class="secondary" id="orgManual">Organizer manual</button>
+    <button class="secondary" id="adminManual" hidden>Admin manual</button>
     <button class="secondary" id="signout">Sign out</button>
   </section>
 
@@ -141,6 +143,10 @@
       </div>
     </div>
 
+    <div id="manualOverlay" class="manual-overlay" hidden>
+      <div class="manual-bar"><strong id="manualTitle"></strong><button class="secondary" id="manualClose">Close ✕</button></div>
+      <iframe id="manualFrame" title="Manual" sandbox="allow-scripts"></iframe>
+    </div>
     <div id="qrOverlay" class="qr-overlay" hidden>
       <div class="qr-box">
         <h2>Scan to score</h2>
@@ -247,12 +253,28 @@ async function start() {
     $('#manageOrgs').hidden = !me.isAdmin;
     $('#manageWines').hidden = !me.isAdmin;
     $('#wineOrders').hidden = !me.isAdmin;
+    $('#adminManual').hidden = !me.isAdmin;
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
     if (me.isAdmin) orgApi('adminListOrders', {}, { quiet: true }).then(d => { ordersData = d; renderOrders(); }).catch(() => {});
   }
   catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
 }
+
+// ---------- Manuals (served by the API: organizers only; admin manual admin only) ----------
+const manualCache = {};
+async function openManual(which) {
+  try {
+    if (!manualCache[which]) manualCache[which] = (await orgApi('getManual', { which })).html;
+    $('#manualTitle').textContent = which === 'admin' ? 'Admin manual' : 'Organizer manual';
+    $('#manualFrame').srcdoc = manualCache[which];
+    $('#manualOverlay').hidden = false;
+  } catch (e) { alert(e.message); }
+}
+$('#orgManual').onclick = () => openManual('organizer');
+$('#adminManual').onclick = () => openManual('admin');
+$('#manualClose').onclick = () => { $('#manualOverlay').hidden = true; $('#manualFrame').srcdoc = ''; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#manualOverlay').hidden) $('#manualClose').click(); });
 
 // ---------- Request access (public) ----------
 $('#toRequest').onclick = e => { e.preventDefault(); openRequest(); };

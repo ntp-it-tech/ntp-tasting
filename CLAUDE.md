@@ -80,6 +80,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - A new tasting with nothing saved yet pre-ticks the chapter's ordered wines (`getEventAdmin.orderedWines`).
 - Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
 
+## Manuals (not public)
+- Animated Organizer and Admin manuals live in `src/ManualOrganizer.html` and `src/ManualAdmin.html`. They are **git-ignored** (the repo is public) but `clasp push` uploads them, so they are served only by the API: `getManual` (`src/Manuals.gs`) returns the organizer manual to any signed-in organizer and the admin manual only to the admin (`requireAdmin_`).
+- Organizer page: **Organizer manual** button (everyone signed in) and **Admin manual** (admin only), shown full screen.
+- Only copies: this Mac's `src/` and the Apps Script project — back them up. To edit: change the HTML, then Push + update DEV web app. To give someone the admin manual without making them admin, send them the file.
+
 ## Deleting a tasting
 - **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. Test chapters: a simple confirm. Real chapters: the organizer must type the tasting date (yyyy-mm-dd). Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.
 
