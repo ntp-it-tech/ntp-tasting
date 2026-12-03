@@ -70,7 +70,9 @@
     <details class="card import-box" id="wineImport">
       <summary><strong>Import from a spreadsheet</strong></summary>
       <p class="muted">In Google Sheets or Excel, select the wine rows (with the header row, if there is one) and copy, then paste below.
-        Or choose a CSV file. Recognised headers: ID, Wine / Name, Producer / Winery, Region / Appellation, Vintage / Year, Price.
+        Or choose a CSV file. Recognised headers: NTP / ID, Wine / Name / Wine as labelled, Producer / Winery, Vintage / Year, Price, Region —
+        or Variety, Appellation, Village or subzone, Community, which are combined into Region. Other columns (Style, Panel #, Notes) are ignored,
+        and a title above the header row is fine.
         With no headers, columns are read as ID, Name, Producer, Region, Vintage, Price — or, if the first column isn't an NTP ID,
         as Name, Producer, Region, Vintage, Price in order NTPA, NTPB, …</p>
       <textarea id="wineImportText" rows="6" placeholder="Paste spreadsheet cells here"></textarea>
@@ -393,8 +395,9 @@ $('#addWineRow').onclick = () => {
 /** Split delimited text into rows of cells; handles "quoted, cells" and "" escapes. */
 function parseDelimited(text) {
   text = text.replace(/^\uFEFF/, '');
-  const first = text.split(/\r?\n/)[0] || '';
-  const d = first.includes('\t') ? '\t' : first.includes(';') && !first.includes(',') ? ';' : ',';
+  // Pasted spreadsheet cells are tab-separated (any tab anywhere decides it; a title row above the table may have none).
+  const first = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const d = text.includes('\t') ? '\t' : first.includes(';') && !first.includes(',') ? ';' : ',';
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -412,28 +415,52 @@ function parseDelimited(text) {
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x));
 }
-const IMPORT_HEADERS = {
-  id: /^(id|wine ?id|national ?wine ?id|nationalwineid|code|ntp|ntp ?id|#)$/,
-  name: /^(name|wine|wine ?name|label)$/,
-  producer: /^(producer|winery|maker|estate)$/,
-  region: /^(region|appellation|origin|area|ava)$/,
-  vintage: /^(vintage|year)$/,
-  price: /^(price|cost|retail|\$|price ?\(.*\))$/,
-  shopifySku: /^(sku|shopify ?sku|variant ?sku)$/,
-};
+// Header → field. Checked in this order; each column takes the first field that matches and isn't taken yet.
+const IMPORT_HEADERS = [
+  ['id',          /^(id|wine ?id|national ?wine ?id|nationalwineid|code|ntp|ntp ?id|ntp ?#|ntp ?code)$/],
+  ['shopifySku',  /\bsku\b/],
+  ['name',        /^(name|wine|wine ?name|label|wine as label+ed|wine name as label+ed)$/],
+  ['producer',    /producer|winery|maker|estate|bodega/],
+  ['vintage',     /^(vintage|year)$/],
+  ['variety',     /variet|grape|blend/],
+  ['appellation', /appellation|^do$|denominac/],
+  ['village',     /village|subzone|sub ?region|commune/],
+  ['community',   /community|province/],
+  ['region',      /^(region|origin|area|ava)$/],
+  ['price',       /^(price|cost|retail|\$)/],
+];
 const isNtpId = v => /^ntp[a-z]$/i.test(String(v).trim());
+function headerMap(row) {
+  const map = {};
+  row.map(h => h.toLowerCase().replace(/[^a-z0-9$# ()]/g, '').replace(/\s+/g, ' ').trim()).forEach((h, i) => {
+    const hit = IMPORT_HEADERS.find(([f, re]) => map[f] === undefined && re.test(h));
+    if (hit) map[hit[0]] = i;
+  });
+  return map;
+}
+/** Region box = "Variety — Appellation, Village, Community" when the sheet has those columns, else its Region column. */
+function regionOf(r, map) {
+  const get = f => map[f] !== undefined ? (r[map[f]] || '').replace(/\s+/g, ' ').trim() : '';
+  const parts = [];
+  ['appellation', 'village', 'community', 'region'].forEach(f => { const v = get(f); if (v && !parts.includes(v)) parts.push(v); });
+  const variety = get('variety');
+  return (variety ? variety + (parts.length ? ' — ' : '') : '') + parts.join(', ');
+}
 function winesFromRows(rows) {
   if (!rows.length) return [];
-  const head = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9$# ()]/g, '').trim());
-  const map = {};
-  head.forEach((h, i) => { for (const [f, re] of Object.entries(IMPORT_HEADERS)) if (map[f] === undefined && re.test(h)) map[f] = i; });
-  let body = rows;
-  if (Object.keys(map).length >= 2 && map.name !== undefined) body = rows.slice(1);   // header row found
-  else if (rows.every(r => isNtpId(r[0]))) Object.assign(map, { id: 0, name: 1, producer: 2, region: 3, vintage: 4, price: 5 });
-  else Object.assign(map, { name: 0, producer: 1, region: 2, vintage: 3, price: 4 });
+  // The header row may sit below a title: use the first of the top 15 rows with a wine-name column and one more known column.
+  let map = {}, body = rows;
+  const h = rows.slice(0, 15).findIndex(r => { const m = headerMap(r); return m.name !== undefined && Object.keys(m).length >= 2; });
+  if (h >= 0) { map = headerMap(rows[h]); body = rows.slice(h + 1); }
+  else if (rows.every(r => isNtpId(r[0]))) map = { id: 0, name: 1, producer: 2, region: 3, vintage: 4, price: 5 };
+  else map = { name: 0, producer: 1, region: 2, vintage: 3, price: 4 };
+  // With an ID column, only rows with an NTP ID are wines (skips notes and blank lines under the table).
+  if (map.id !== undefined) body = body.filter(r => isNtpId(r[map.id]));
   return body.map((r, i) => {
     const w = {};
-    WINE_FIELDS.forEach(([f]) => w[f] = map[f] !== undefined ? (r[map[f]] || '') : '');
+    WINE_FIELDS.forEach(([f]) => w[f] = map[f] !== undefined ? (r[map[f]] || '').replace(/\s+/g, ' ').trim() : '');
+    w.region = regionOf(r, map);
+    w.price = w.price.replace(/^\$\s*/, '');
     const id = map.id !== undefined ? String(r[map.id] || '').trim().toUpperCase() : '';
     w.id = isNtpId(id) ? id : 'NTP' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i];
     return w;
