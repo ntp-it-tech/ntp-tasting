@@ -186,6 +186,8 @@
 
     <div class="card">
       <strong>Offline kit</strong> <span class="muted">(no internet at your event)</span><br>
+      <label for="kitTasters">Tasters expected <span class="muted">(rows on the score sheet; 2 spare rows are added)</span></label>
+      <input id="kitTasters" type="number" min="1" max="200" value="20" inputmode="numeric" style="max-width:8em">
       <button id="kit">Download presentation + score sheet (PDF)</button>
     </div>
 
@@ -868,10 +870,10 @@ $('#saveEventWines').onclick = async () => {
 $('#kit').onclick = async () => {
   try {
     msg('Building your kit — this can take up to a minute…');
-    const k = await orgApi('getKit', { eventId: current.eventId });
-    downloadBase64(k.presentation.filename, k.presentation.base64);
+    const k = await orgApi('getKit', { eventId: current.eventId, tasters: Number($('#kitTasters').value) || 20 });
+    if (k.presentation) downloadBase64(k.presentation.filename, k.presentation.base64);
     downloadBase64(k.scoreSheet.filename, k.scoreSheet.base64);
-    msg('Kit downloaded');
+    msg(k.note || 'Kit downloaded');
   } catch (e) { msg(e.message, true); }
 };
 

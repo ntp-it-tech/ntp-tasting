@@ -171,8 +171,10 @@ try {
   await expectError('setWines refused after close', () => org('setWines', { eventId: ev.eventId, wines: ['NTPA'] }), /before the event closes/i);
 
   console.log('\n9. Offline kit and manual');
-  try { const k = await org('getKit', { eventId: ev.eventId }); check('offline kit builds', !!(k.presentation && k.scoreSheet)); }
-  catch (e) { console.log('  – offline kit: ' + e.message + '  (expected until the master deck exists)'); }
+  const k = await org('getKit', { eventId: ev.eventId, tasters: 30 });
+  check('score sheet PDF builds', Buffer.from(k.scoreSheet.base64, 'base64').subarray(0, 4).toString() === '%PDF');
+  if (k.presentation) check('presentation PDF builds', Buffer.from(k.presentation.base64, 'base64').subarray(0, 4).toString() === '%PDF');
+  else console.log('  – presentation: ' + k.note);
   check('organizer manual served', ((await org('getManual', { which: 'organizer' })).html || '').length > 10000);
 
   console.log('\n10. Delete tasting');

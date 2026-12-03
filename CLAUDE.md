@@ -111,9 +111,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Chapter n/avg/median/SD/rank and the national avg are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.
 
 ## Master slide deck convention
-- Each wine slide's speaker notes contain `WINE: <nationalWineId>` (e.g. `WINE: NTPA`).
-- Slides to include in every kit (title, instructions) have `ALWAYS` in their notes.
-- After editing the deck, run `buildSlideMap` (writes slide objectIds into the Wines tab).
+- Speaker notes tag every slide: `WINE: NTPA` (a wine may have several slides — e.g. "pause to judge", reveal, committee descriptors — kept together in deck order), `ALWAYS` (title, education, "time to taste", closing slides), or nothing (left out of kits).
+- Kit order: ALWAYS slides keep their deck positions; the chapter's wines, in its tasting order, go where the first wine slide sits in the deck (intro before, closing after).
+- `previewDeckTags` / `tagMasterDeck` (Kit.gs) tag a deck automatically: text with "NTP-A"…"NTP-L" → that wine, anything else → ALWAYS; already-tagged slides are left alone. `tagMasterDeck` then runs `buildSlideMap`.
+- After editing the deck, run `buildSlideMap` (writes each wine's slide objectIds, comma list, into Wines.slideObjectId; logs slides per wine).
+- For 2027 the deck is last year's (2026) as a stand-in; replace slides inside the same file when the 2027 deck exists, so MASTER_DECK_ID stays.
 
 ## Symptom → fix (real problems hit during setup)
 | Symptom | Cause | Fix |
@@ -131,7 +133,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Not built yet (next steps, roughly in order)
 1. Full test of the tasting flow on DEV (create → wines → open → score → reveal → stats)
-2. Master slide deck + MASTER_DECK_ID + buildSlideMap; test the offline kit
+2. Master slide deck: stand-in 2026 deck tagged (`tagMasterDeck`), MASTER_DECK_ID set; test the offline kit; 2027 slides when ready
 3. PROD project + PROD deployment ID in .vscode/tasks.json
 4. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
 5. Level-3 access: personal member links emailed from a roster

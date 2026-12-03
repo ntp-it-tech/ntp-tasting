@@ -126,7 +126,7 @@ function checkSetup() {
     const unmapped = wines.filter(w => !w.slideObjectId);
     if (deckId && wines.length) {
       if (unmapped.length) warn(`${unmapped.length} wine(s) have no slide: ${unmapped.map(w => w.nationalWineId).join(', ')}. ` +
-        'Add "WINE: <id>" to that slide\'s speaker notes, then run buildSlideMap.');
+        'Add "WINE: <id>" to its slides\' speaker notes (or run tagMasterDeck), then run buildSlideMap.');
       else ok('Every wine is mapped to a slide');
     }
   }
@@ -139,7 +139,7 @@ function checkSetup() {
       const ids = new Set(slides.map(s => s.getObjectId()));
       ok(`Master deck opens: "${deck.getName()}" (${slides.length} slides)`);
       if (tables.Wines) {
-        const stale = tables.Wines.filter(w => w.slideObjectId && !ids.has(String(w.slideObjectId)));
+        const stale = tables.Wines.filter(w => slideIds_(w).some(id => !ids.has(id)));
         if (stale.length) warn(`${stale.length} wine(s) point to slides that no longer exist (${stale.map(w => w.nationalWineId).join(', ')}). Run buildSlideMap.`);
       }
     } catch (e) {
