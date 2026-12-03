@@ -76,6 +76,7 @@
       <textarea id="wineImportText" rows="6" placeholder="Paste spreadsheet cells here"></textarea>
       <label for="wineImportFile">…or a CSV file</label>
       <input type="file" id="wineImportFile" accept=".csv,.tsv,.txt,text/csv">
+      <label class="check-line"><input type="checkbox" id="wineImportReplace" checked> Replace the whole list (wines not in the import are removed when you save)</label>
       <button class="secondary" id="wineImportBtn">Fill the table</button>
     </details>
     <div style="overflow-x:auto"><table id="winesGrid" class="wines-grid"></table></div>
@@ -86,6 +87,7 @@
     <p class="muted">An order containing one of these counts as one bottle of every wine above (per case).
       Products with "Full case" in their title are counted the same way.</p>
     <button class="secondary" id="addWineRow">Add another wine</button>
+    <button class="secondary" id="clearWines">Clear the table</button>
     <button id="saveWines">Save wines</button>
   </section>
 
@@ -125,7 +127,7 @@
       <div id="wineChoices" class="checklist"></div>
       <div id="wineOrder"></div>
       <p class="range-error" id="winesHint" hidden></p>
-      <button id="saveWines">Save wines</button>
+      <button id="saveEventWines">Save wines</button>
     </div>
 
     <div class="card">
@@ -443,6 +445,7 @@ async function runWineImport() {
   if (!text.trim()) return msg('Paste some cells or choose a CSV file first', true);
   const wines = winesFromRows(parseDelimited(text));
   if (!wines.length) return msg('No wines found — is there a Name/Wine column?', true);
+  if ($('#wineImportReplace').checked) clearWineTable();
   wines.forEach(w => {
     let tr = document.querySelector(`#winesGrid [data-wine-id="${CSS.escape(w.id)}"]`);
     if (!tr) { const t = document.createElement('tbody'); t.innerHTML = wineRow(w.id); tr = t.firstElementChild; $('#winesGrid').appendChild(tr); }
@@ -453,6 +456,18 @@ async function runWineImport() {
   $('#wineImport').open = false;
   msg(`${wines.length} wine(s) filled in (${wines.map(w => w.id).join(', ')}). Check them, then press Save wines.`);
 }
+/** Empty every row of the table; rows left empty are removed when you press Save wines. */
+function clearWineTable() {
+  document.querySelectorAll('#winesGrid [data-wine-id]').forEach(tr => {
+    tr.querySelectorAll('[data-f]').forEach(i => i.value = '');
+    tr.classList.remove('imported');
+  });
+}
+$('#clearWines').onclick = () => {
+  if (!confirm('Empty the whole wine table? Nothing changes until you press Save wines.')) return;
+  clearWineTable();
+  msg('Table emptied. Fill it in (or import), then press Save wines — empty rows are removed.');
+};
 $('#wineImportBtn').onclick = () => runWineImport().catch(e => msg(e.message, true));
 
 $('#saveWines').onclick = async () => {
@@ -467,7 +482,8 @@ $('#saveWines').onclick = async () => {
     const d = await orgApi('adminSaveWines', { wines, caseSkus: $('#caseSkus').value });
     allWines = d.wines;
     openWinesAdmin();
-    msg(`Wines saved: ${d.added} added, ${d.updated} changed, ${d.removed} removed`);
+    msg(`Wines saved: ${d.added} added, ${d.updated} changed, ${d.removed} removed` +
+      (d.kept && d.kept.length ? `. Not removed (used in a tasting — delete those tastings first): ${d.kept.join(', ')}` : ''), !!(d.kept && d.kept.length));
   } catch (e) { msg(e.message, true); }
 };
 $('#adminBack').onclick = () => { history.replaceState(null, '', location.pathname); loadEvents(); refreshPendingBadge(); };
@@ -816,7 +832,7 @@ $('#wineOrder').addEventListener('click', e => {
   renderWineChoices();
   msg('');
 });
-$('#saveWines').onclick = async () => {
+$('#saveEventWines').onclick = async () => {
   try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved'); }
   catch (e) { msg(e.message, true); }
 };

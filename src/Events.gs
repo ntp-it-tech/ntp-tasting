@@ -25,7 +25,7 @@ function adminSaveWines(p, ctx) {
   requireAdmin_(ctx);
   const incoming = (p.wines || []).map(w => ({
     nationalWineId: String(w.id || '').trim().toUpperCase(),
-    name: cleanText_(w.name, 120), producer: cleanText_(w.producer, 120), region: cleanText_(w.region, 120),
+    name: cleanText_(w.name, 200), producer: cleanText_(w.producer, 200), region: cleanText_(w.region, 300),
     vintage: cleanText_(w.vintage, 10), price: cleanText_(w.price, 20), shopifySku: cleanText_(w.shopifySku, 200),
   }));
   incoming.forEach(w => { if (!/^NTP[A-Z]$/.test(w.nationalWineId)) throw new AppError('Bad wine ID: ' + w.nationalWineId); });
@@ -33,12 +33,12 @@ function adminSaveWines(p, ctx) {
     const existing = readTable_('Wines');
     const used = new Set(readTable_('EventWines').map(r => r.nationalWineId));
     let added = 0, updated = 0;
-    const remove = [];
+    const remove = [], kept = [];
     incoming.forEach(w => {
       const row = existing.find(r => String(r.nationalWineId).toUpperCase() === w.nationalWineId);
       if (!w.name) {
         if (!row) return;
-        if (used.has(row.nationalWineId)) throw new AppError(`${w.nationalWineId} is already used in a tasting, so it can't be removed. Change its details instead.`);
+        if (used.has(row.nationalWineId)) { kept.push(row.nationalWineId); return; }   // a tasting uses it: keep, report
         remove.push(row.nationalWineId);
         return;
       }
@@ -48,7 +48,7 @@ function adminSaveWines(p, ctx) {
       } else { appendRows_('Wines', [Object.assign({ slideObjectId: '' }, w)]); added++; }
     });
     if (remove.length) deleteRows_('Wines', r => remove.includes(r.nationalWineId));
-    return { added, updated, removed: remove.length };
+    return { added, updated, removed: remove.length, kept };
   });
   if (p.caseSkus !== undefined) PROPS.setProperty('SHOPIFY_CASE_SKUS', splitSkus_(p.caseSkus).join(', '));
   return Object.assign({ saved: true, wines: listWines(), caseSkus: PROPS.getProperty('SHOPIFY_CASE_SKUS') || '' }, counts);
