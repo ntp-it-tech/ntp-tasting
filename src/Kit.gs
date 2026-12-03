@@ -29,6 +29,7 @@ function getKit(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   const wines = eventWines_(ev.eventId);
   if (!wines.length) throw new AppError('Choose the wines first');
+  if (!CONFIG.MASTER_DECK_ID) throw new AppError('The offline kit is not ready yet: the master slide deck has not been set up. Please ask the NTP admin.');
   const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId) || { name: ev.chapterId };
 
   return {

@@ -7,3 +7,5 @@ dev/.clasp.json
 prod/.clasp.json
 # Manuals: served only to signed-in organizers (admin manual: admin only) via getManual — never public
 src/Manual*.html
+# e2e test session token
+tools/session.json
