@@ -46,13 +46,7 @@ function startNewSeason_(force) {
 
   const copy = withLock_(() => {
     const c = old.copy(newName);
-    Object.keys(SHEETS).filter(name => !SEASON_CARRY_OVER.includes(name)).forEach(name => {
-      const sh = c.getSheetByName(name);
-      if (sh && sh.getMaxRows() > 1) {
-        sh.getRange(2, 1, sh.getMaxRows() - 1, sh.getMaxColumns()).clearContent().clearDataValidations();
-      }
-    });
-    SpreadsheetApp.flush();
+    emptyTabsExcept_(c, SEASON_CARRY_OVER);
     PROPS.setProperty('ARCHIVE_' + oldYear, oldId);
     PROPS.setProperty('MASTER_SPREADSHEET_ID', c.getId());
     return c;
@@ -74,4 +68,45 @@ function startNewSeason_(force) {
     `Sharing: the copy is not shared with anyone — share it as you did the old one if others need it.`,
     `To undo: set MASTER_SPREADSHEET_ID back to ${oldId}.`,
   ].filter(Boolean).join('\n'));
+}
+
+/** Empty every SHEETS tab of spreadsheet ss except those in keep (header rows stay). */
+function emptyTabsExcept_(ss, keep) {
+  Object.keys(SHEETS).filter(name => !keep.includes(name)).forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (sh && sh.getMaxRows() > 1) {
+      sh.getRange(2, 1, sh.getMaxRows() - 1, sh.getMaxColumns()).clearContent().clearDataValidations();
+    }
+  });
+  SpreadsheetApp.flush();
+}
+
+/**
+ * ONE TIME, in the PROD project: make PROD's own master sheet from DEV's.
+ * Before running: in PROD's Script Properties set ENVIRONMENT = PROD and COPY_FROM_SPREADSHEET_ID = the DEV
+ * master sheet's ID. Leave MASTER_SPREADSHEET_ID unset — this function sets it.
+ * Keeps Chapters, Organizers, Members and Wines; empties tastings, tasters, scores, stats, sessions and orders.
+ */
+function createProdMasterFromDev() {
+  if (String(PROPS.getProperty('ENVIRONMENT') || '').toUpperCase() !== 'PROD')
+    throw new Error('Run this only in the PROD project, with Script Property ENVIRONMENT = PROD.');
+  if (PROPS.getProperty('MASTER_SPREADSHEET_ID'))
+    throw new Error('MASTER_SPREADSHEET_ID is already set — PROD already has a master sheet. Nothing done.');
+  const srcId = String(PROPS.getProperty('COPY_FROM_SPREADSHEET_ID') || '').trim();
+  if (!srcId) throw new Error('Set Script Property COPY_FROM_SPREADSHEET_ID to the DEV master sheet ID first.');
+
+  const src = SpreadsheetApp.openById(srcId);
+  const copy = src.copy('NTP tasting Master (PROD)');
+  const keep = ['Chapters', 'Organizers', 'Members', 'Wines'];
+  emptyTabsExcept_(copy, keep);
+  PROPS.setProperty('MASTER_SPREADSHEET_ID', copy.getId());
+  PROPS.deleteProperty('COPY_FROM_SPREADSHEET_ID');
+  const counts = keep.map(n => { const sh = copy.getSheetByName(n); return `${n}: ${sh ? Math.max(0, sh.getLastRow() - 1) : 0}`; }).join(', ');
+  console.log([
+    `PROD master sheet created: ${copy.getName()}  ${copy.getUrl()}`,
+    `Copied from DEV: ${counts} row(s). Everything else is empty.`,
+    'MASTER_SPREADSHEET_ID is set; COPY_FROM_SPREADSHEET_ID removed.',
+    'Next: run setupMasterSheets, then installTriggers, then checkSetup.',
+    'Review Chapters/Organizers for test rows you do not want in PROD (TEST-… chapters, test organizers).',
+  ].join('\n'));
 }

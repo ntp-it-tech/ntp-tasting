@@ -9,3 +9,5 @@ prod/.clasp.json
 src/Manual*.html
 # e2e test session token
 tools/session.json
+# Build stamp written on each push (tools/stamp-version.sh)
+src/Version.gs

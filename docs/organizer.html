@@ -23,6 +23,7 @@
         <button class="secondary" id="resendCode" style="margin-top:6px">Email me a code again</button></p>
     </div>
     <p class="muted" style="margin-top:24px">Not registered yet? <a class="link" href="#request" id="toRequest">Request organizer access</a></p>
+    <p class="version" id="version">Server: checking…</p>
   </section>
 
   <!-- Request access -->
@@ -266,6 +267,23 @@ async function start() {
   }
   catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
 }
+
+// ---------- Version line on the sign-in page: which back end (DEV/PROD) and which code revision ----------
+async function showVersion() {
+  const el = $('#version');
+  try {
+    const d = await api('ping', {}, { quiet: true });
+    const env = (d.env || '?').toUpperCase(), b = d.build;
+    el.textContent = `Server: ${env} · ${b ? 'rev ' + b.rev + ' · ' + b.at : 'rev unknown'}`;
+    el.className = 'version ' + (env === 'PROD' ? 'prod' : 'dev');
+    if (env !== window.API_ENV) {   // config.js and the server's ENVIRONMENT property disagree
+      el.textContent += ` — page expected ${window.API_ENV}! Check config.js / Script Property ENVIRONMENT`;
+      el.classList.add('mismatch');
+    }
+  } catch (e) { el.textContent = `Server: ${window.API_ENV} — not reachable`; }
+}
+showVersion();
+if (window.API_ENV === 'DEV') document.querySelector('header').insertAdjacentHTML('beforeend', ' <span class="env-tag">DEV</span>');
 
 // ---------- Manuals (served by the API: organizers only; admin manual admin only) ----------
 const manualCache = {};

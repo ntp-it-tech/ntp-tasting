@@ -144,3 +144,10 @@ button.danger:hover { background: #8c0019; }
 .manual-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .4rem .8rem; border-bottom: 1px solid #ddd; }
 .manual-bar button { width: auto; margin: 0; }
 .manual-overlay iframe { flex: 1; width: 100%; border: 0; }
+
+/* Sign-in page version line and DEV tag in the header */
+.version { margin-top: 32px; font-size: 13px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+.version.dev::before { content: 'DEV'; background: #e8a400; color: #000; padding: 1px 6px; border-radius: 4px; margin-right: 6px; font-weight: 700; }
+.version.prod::before { content: 'PROD'; background: #1f7a3a; color: #fff; padding: 1px 6px; border-radius: 4px; margin-right: 6px; font-weight: 700; }
+.version.mismatch { color: #b00020; font-weight: 600; }
+.env-tag { background: #e8a400; color: #000; padding: 1px 8px; border-radius: 4px; font-size: 13px; font-weight: 700; margin-left: 8px; vertical-align: middle; }

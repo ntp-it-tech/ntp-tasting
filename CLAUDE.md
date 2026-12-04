@@ -56,7 +56,23 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Projects / IDs
 - DEV script ID: in `dev/.clasp.json` (not committed — kept out of the public repo)
 - DEV deployment ID: AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk (public anyway: it is in the /exec URL in docs/js/config.js)
-- PROD: not created yet. Keep dev/prod split at least for the first year.
+- PROD script ID: in `prod/.clasp.json` (not committed). Project "NTP Tasting PROD", created Dec 2026.
+- PROD deployment ID: AKfycbxTDxg97unxF0gI3XsR9cDd5ln-L8MeiqdCOq5KGfkph6AIvGZ9_eu5H63utLbvAYMZlQ (in .vscode/tasks.json and, commented out, docs/js/config.js)
+- PROD has its OWN master sheet "NTP tasting Master (PROD)" (made once by `createProdMasterFromDev` in Season.gs from DEV's: Chapters, Organizers, Members, Wines copied; the rest empty). DEV keeps its sheet for testing. The two sheets are separate from then on — organizer approvals, chapters and wine edits made on DEV do not reach PROD.
+- PROD shares the master slide deck with DEV (same MASTER_DECK_ID; the kit only copies it).
+- Deploy PROD: Run Task → **Push + update PROD web app** (asks y/N). prod/.claspignore leaves Tests.gs out.
+
+## Going live (start of the 2027 season)
+1. In docs/js/config.js set `LIVE_SITE_USES_PROD = true`. Commit + push → the GitHub site talks to PROD. Pages opened from this Mac (Live Server, 127.0.0.1, LAN IPs, file://) always use DEV, so config.js is never edited for testing.
+2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET.
+3. Re-check PROD's Wines, Chapters and Organizers (made from DEV on the day PROD was set up), run checkSetup in PROD.
+4. tools/e2e.mjs uses the FIRST /exec URL in config.js — keep `DEV_API` first so the test always hits DEV, never PROD's real data.
+
+## Which server am I on?
+- Sign-in page bottom line: `DEV`/`PROD` tag + `Server: <ENVIRONMENT> · rev <git commit> · <push time>` (from `ping`). `+` after the rev = pushed with uncommitted src changes. Red text = page expected the other server (config.js vs Script Property ENVIRONMENT).
+- Orange DEV tag in the header on every organizer screen while on DEV; nothing on PROD.
+- Both Push + update tasks run `tools/stamp-version.sh` first, which writes `src/Version.gs` (`BUILD_INFO`, git-ignored, pushed by clasp).
+- Fixes after launch: src/ → Push + update DEV, test on this Mac, then Push + update PROD (y). docs/ → test on this Mac, commit + push (goes straight to PROD users). If both change, update the PROD web app before pushing the pages.
 
 ## Everyday workflow
 - Test locally: VS Code Live Server ("Go Live") → http://127.0.0.1:5500/organizer.html
@@ -134,7 +150,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Not built yet (next steps, roughly in order)
 1. Full test of the tasting flow on DEV (create → wines → open → score → reveal → stats)
 2. Master slide deck: stand-in 2026 deck tagged (`tagMasterDeck`), MASTER_DECK_ID set; test the offline kit; 2027 slides when ready
-3. PROD project + PROD deployment ID in .vscode/tasks.json
+3. PROD project: created; finish its Script Properties, master sheet and authorization (see Going live)
 4. Live presenter page (pre-rendered slide images; `slideImagesFor_` is a stub)
 5. Level-3 access: personal member links emailed from a roster
 6. Import of scores from old-style chapter spreadsheets, if needed

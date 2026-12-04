@@ -8,7 +8,8 @@
 
 // action name → { fn, auth }   auth: 'public' | 'taster' | 'organizer'
 const ACTIONS = {
-  ping:          { fn: () => ({ ok: true, time: new Date().toISOString() }), auth: 'public' },
+  ping:          { fn: () => ({ ok: true, time: new Date().toISOString(), env: CONFIG.ENVIRONMENT || '',
+                                 build: typeof BUILD_INFO !== 'undefined' ? BUILD_INFO : null }), auth: 'public' },
 
   // Organizer sign-in
   requestCode:   { fn: p => requestCode(p),   auth: 'public' },
