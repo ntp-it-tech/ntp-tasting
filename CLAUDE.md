@@ -83,7 +83,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - After changing `docs/`: commit and `git push`; GitHub Pages updates the live site in about a minute. Locally just reload.
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
-- End-to-end test of the tasting flow against the deployed web app (55 checks: setup, join/PIN, phone scoring, one-at-a-time, wine-by-wine reveal, paper grid, judges, faults, stats maths, close/reveal, delete): `node tools/e2e.mjs request <email>`, then `verify <email> <code>`, then `run`, then `signout`. Run it as an organizer of a test chapter; it deletes its own tasting. The offline kit check is skipped until the master deck exists.
+- End-to-end test of the tasting flow against the deployed web app (57 checks: setup, join/PIN, phone scoring, one-at-a-time, wine-by-wine reveal, paper grid, judges, faults, stats maths, close/reveal, delete): `node tools/e2e.mjs request <email>`, then `verify <email> <code>`, then `run`, then `signout`. Run it as an organizer of a test chapter; it deletes its own tasting. It also builds the offline kit (score sheet and presentation PDFs) and fetches the organizer manual.
 
 ## New season (once a year)
 - One master sheet per season. After the last tasting of the season, run **`startNewSeason`** in the Apps Script editor (`src/Season.gs`). It refuses while any tasting is open (`startNewSeasonForce` overrides).

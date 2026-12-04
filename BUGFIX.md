@@ -64,7 +64,7 @@ If you use Claude Code, describe the bug and paste the error. It knows this proj
    - Server fix: the version line shows a new time and a `+` (not committed yet).
    - Page fix: just reload; the version line doesn't change.
 4. Repeat what caused the bug. It should be gone.
-5. Run the end-to-end test. It always uses DEV and checks the whole tasting flow (55 checks):
+5. Run the end-to-end test. It always uses DEV and checks the whole tasting flow (57 checks):
    ```
    node tools/e2e.mjs request <your email>
    node tools/e2e.mjs verify <your email> <6-digit code from the email>

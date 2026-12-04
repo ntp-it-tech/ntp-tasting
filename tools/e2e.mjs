@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // End-to-end test of the NTP tasting flow against the DEV /exec API.
 // Run from the repo folder (needs Node 18+), signed up as an active organizer — best the admin in a test chapter:
 //   node tools/e2e.mjs request <email>        → emails a sign-in code
@@ -42,17 +43,29 @@ function stats(nums) {   // same rules as Stats.gs
   return { n, mean: r(mean), median: r(median), stdev: r(sd), medal: best, medalAvg: r(g[best].reduce((a, b) => a + b, 0) / g[best].length) };
 }
 
+const USAGE = `Usage (always tests DEV):
+  tools/e2e.mjs request <email>          email a sign-in code
+  tools/e2e.mjs verify <email> <code>    sign in with the 6-digit code from that email
+  tools/e2e.mjs run                      run the tests
+  tools/e2e.mjs signout`;
+const stop = m => { console.log(m); process.exit(1); };
 const [cmd, a1, a2] = process.argv.slice(2);
-if (cmd === 'request') { console.log(await call('requestCode', { email: a1 })); process.exit(0); }
-if (cmd === 'verify') {
-  const d = await call('verifyCode', { email: a1, code: a2 });
-  fs.writeFileSync(SESSION_FILE, JSON.stringify(d), { mode: 0o600 });
-  console.log('Signed in:', d.chapterName, d.isAdmin ? '(admin)' : ''); process.exit(0);
-}
-if (cmd === 'signout') { await call('signOut', { session: JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')).session }); fs.unlinkSync(SESSION_FILE); console.log('Signed out'); process.exit(0); }
-if (cmd !== 'run') { console.log('usage: request <email> | verify <email> <code> | run | signout'); process.exit(1); }
+const needEmail = () => { if (!a1 || !a1.includes('@')) stop('Missing email.\n\n' + USAGE); };
+const readSession = () => { try { return JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')); } catch { stop('Not signed in. Run request, then verify, first.\n\n' + USAGE); } };
+try {
+  if (cmd === 'request') { needEmail(); await call('requestCode', { email: a1 }); console.log(`Code sent to ${a1}. Next: tools/e2e.mjs verify ${a1} <code>`); process.exit(0); }
+  if (cmd === 'verify') {
+    needEmail();
+    if (!/^\d{6}$/.test(a2 || '')) stop(`Missing the 6-digit code. Type it after the email:\n  tools/e2e.mjs verify ${a1} 123456`);
+    const d = await call('verifyCode', { email: a1, code: a2 });
+    fs.writeFileSync(SESSION_FILE, JSON.stringify(d), { mode: 0o600 });
+    console.log('Signed in:', d.chapterName, d.isAdmin ? '(admin)' : '', '\nNext: tools/e2e.mjs run'); process.exit(0);
+  }
+  if (cmd === 'signout') { await call('signOut', { session: readSession().session }); fs.unlinkSync(SESSION_FILE); console.log('Signed out'); process.exit(0); }
+} catch (e) { if (e.api) stop('Server says: ' + e.message); throw e; }
+if (cmd !== 'run') stop(USAGE);
 
-const me0 = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'));
+const me0 = readSession();
 const session = me0.session;
 const org = (action, p = {}) => call(action, { session, ...p });
 const t0 = Date.now();

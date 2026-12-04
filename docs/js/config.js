@@ -4,7 +4,7 @@ const DEV_API  = 'https://script.google.com/macros/s/AKfycbyq_cbS695hSuWyvc0aeKQ
 const PROD_API = 'https://script.google.com/macros/s/AKfycbxTDxg97unxF0gI3XsR9cDd5ln-L8MeiqdCOq5KGfkph6AIvGZ9_eu5H63utLbvAYMZlQ/exec';
 
 // Launch day (CLAUDE.md "Going live"): set to true, commit + push. The GitHub site then uses PROD.
-const LIVE_SITE_USES_PROD = false;
+const LIVE_SITE_USES_PROD = true;
 
 // This Mac (Live Server), the LAN (phones testing against this Mac) or a file:// page → always DEV.
 const IS_LOCAL = location.protocol === 'file:' ||
