@@ -77,9 +77,10 @@ document.addEventListener('click', e => {
 
 /** Organizer session kept in this browser. */
 const Session = {
-  get()   { try { return JSON.parse(localStorage.getItem('ntpOrganizer') || 'null'); } catch { return null; } },
-  set(s)  { try { localStorage.setItem('ntpOrganizer', JSON.stringify(s)); } catch {} },
-  clear() { try { localStorage.removeItem('ntpOrganizer'); } catch {} },
+  key: 'ntpOrganizer:' + window.API_ENV,   // separate sign-ins for DEV and PROD
+  get()   { try { return JSON.parse(localStorage.getItem(this.key) || 'null'); } catch { return null; } },
+  set(s)  { try { localStorage.setItem(this.key, JSON.stringify(s)); } catch {} },
+  clear() { try { localStorage.removeItem(this.key); } catch {} },
 };
 
 /** Organizer API call (adds the session token). */

@@ -71,6 +71,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Which server am I on?
 - Sign-in page bottom line: `DEV`/`PROD` tag + `Server: <ENVIRONMENT> · rev <git commit> · <push time>` (from `ping`). `+` after the rev = pushed with uncommitted src changes. Red text = page expected the other server (config.js vs Script Property ENVIRONMENT).
 - Orange DEV tag in the header on every organizer screen while on DEV; nothing on PROD.
+- Admin testing of the other server: add `?server=prod` (or `?server=dev`) to the page address. This tab only (sessionStorage); `?server=auto` or closing the tab undoes it. Header shows a red "PROD (this tab)" tag; taster links made in that tab carry `&server=prod`. Sign-ins are kept separately per server (`ntpOrganizer:DEV` / `ntpOrganizer:PROD` in localStorage).
 - Both Push + update tasks run `tools/stamp-version.sh` first, which writes `src/Version.gs` (`BUILD_INFO`, git-ignored, pushed by clasp).
 - Fixes after launch: src/ → Push + update DEV, test on this Mac, then Push + update PROD (y). docs/ → test on this Mac, commit + push (goes straight to PROD users). If both change, update the PROD web app before pushing the pages.
 

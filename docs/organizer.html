@@ -281,9 +281,11 @@ async function showVersion() {
       el.classList.add('mismatch');
     }
   } catch (e) { el.textContent = `Server: ${window.API_ENV} — not reachable`; }
+  if (window.API_OVERRIDE) el.textContent += ` (chosen with ?server= for this tab; ?server=auto to undo)`;
 }
 showVersion();
 if (window.API_ENV === 'DEV') document.querySelector('header').insertAdjacentHTML('beforeend', ' <span class="env-tag">DEV</span>');
+else if (window.API_OVERRIDE) document.querySelector('header').insertAdjacentHTML('beforeend', ' <span class="env-tag prod">PROD (this tab)</span>');
 
 // ---------- Manuals (served by the API: organizers only; admin manual admin only) ----------
 const manualCache = {};
@@ -704,7 +706,9 @@ async function openEvent(eventId) {
     renderStatus();
     $('#evPin').textContent = current.pin;
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
-    $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}`;
+    // Testing on the other server (?server=…): taster links must use it too.
+    const srv = window.API_OVERRIDE ? `&server=${window.API_ENV.toLowerCase()}` : '';
+    $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}${srv}`;
     renderQr();
     renderDelete();
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';

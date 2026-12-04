@@ -10,5 +10,17 @@ const LIVE_SITE_USES_PROD = false;
 const IS_LOCAL = location.protocol === 'file:' ||
   /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(location.hostname);
 
-window.API_ENV = (!IS_LOCAL && LIVE_SITE_USES_PROD) ? 'PROD' : 'DEV';
+const DEFAULT_ENV = (!IS_LOCAL && LIVE_SITE_USES_PROD) ? 'PROD' : 'DEV';
+
+// Admin testing: add ?server=prod (or ?server=dev) to a page address to use that server in THIS TAB only
+// (remembered while the tab is open; ?server=auto or closing the tab goes back to the default).
+const SERVER_PARAM = (new URLSearchParams(location.search).get('server') || '').toUpperCase();
+try {
+  if (SERVER_PARAM === 'DEV' || SERVER_PARAM === 'PROD') sessionStorage.setItem('ntpServer', SERVER_PARAM);
+  else if (SERVER_PARAM) sessionStorage.removeItem('ntpServer');
+} catch {}
+let chosen = '';
+try { chosen = sessionStorage.getItem('ntpServer') || ''; } catch {}
+window.API_ENV = chosen || DEFAULT_ENV;
+window.API_OVERRIDE = !!chosen && chosen !== DEFAULT_ENV;   // true = not this page's usual server
 window.API_URL = window.API_ENV === 'PROD' ? PROD_API : DEV_API;
