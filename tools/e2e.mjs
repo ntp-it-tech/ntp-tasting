@@ -86,6 +86,7 @@ try {
   check('listEvents includes it', (await org('listEvents')).some(e => e.eventId === ev.eventId));
   let adm = await org('getEventAdmin', { eventId: ev.eventId });
   check('new tasting: status setup, no wines', adm.status === 'setup' && adm.wines.length === 0);
+  check('new tasting: one wine at a time by default', adm.currentPosition === 1, String(adm.currentPosition));
   const access = { e: ev.eventId, t: ev.joinToken, pin: ev.pin };
   await expectError('taster cannot join before open', () => call('joinEvent', { ...access, displayName: 'Early' }), /not opened/i);
   await expectError('setWines with no valid wines refused', () => org('setWines', { eventId: ev.eventId, wines: ['NTPZ'] }), /at least one/i);
@@ -107,6 +108,8 @@ try {
   check('re-join keeps the same taster', again.tasterId === ann.tasterId);
 
   console.log('\n4. Scoring, all wines at once');
+  await org('setCurrentWine', { eventId: ev.eventId, position: '' });
+  check('switched to all wines at once', (await call('joinEvent', { ...access, tasterId: ann.tasterId })).currentPosition === null);
   const T = (who, scores, conditions) => call('submitScores', { ...access, tasterId: who.tasterId, scores, conditions });
   let r = await T(ann, { NTPC: 12, NTPA: 17, NTPF: 15.5, NTPL: 18, NTPB: 19 }, { NTPA: 'Corked' });
   check('Ann: 4 saved, wine not in tasting ignored', r.saved === 4, JSON.stringify(r));
@@ -188,12 +191,17 @@ try {
   check('score sheet PDF builds', Buffer.from(k.scoreSheet.base64, 'base64').subarray(0, 4).toString() === '%PDF');
   if (k.presentation) check('presentation PDF builds', Buffer.from(k.presentation.base64, 'base64').subarray(0, 4).toString() === '%PDF');
   else console.log('  – presentation: ' + k.note);
+  const p1 = await org('openPresentation', { eventId: ev.eventId });
+  check('Google Slides presentation link', /^https:\/\/docs\.google\.com\/presentation\/d\/[\w-]+\//.test(p1.url || ''), p1.url);
+  const p2 = await org('openPresentation', { eventId: ev.eventId });
+  check('presentation reused while wines unchanged', p2.url === p1.url, p2.url);
   check('organizer manual served', ((await org('getManual', { which: 'organizer' })).html || '').length > 10000);
 
   console.log('\n10. Delete tasting');
   if (!adm.isTest) await expectError('delete needs the date typed (real chapter)', () => org('deleteEvent', { eventId: ev.eventId, confirm: 'nope' }), /type its date/i);
   r = await org('deleteEvent', { eventId: ev.eventId, confirm: today });
   check('deleted: 1 event, 4 wines, 5 tasters, 20 scores', r.events === 1 && r.wines === 4 && r.tasters === 5 && r.scores === 20, JSON.stringify(r));
+  check('presentation copy trashed with the tasting', r.presentations === 1, JSON.stringify(r));
   ev = null;
 } catch (e) {
   fail++; failures.push('stopped: ' + e.message); console.log('\n  ✗ STOPPED: ' + (e.stack || e.message));

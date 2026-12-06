@@ -83,7 +83,18 @@ function getKit(p, ctx) {
 }
 
 function buildPresentationPdf_(wines) {
-  const copyFile = DriveApp.getFileById(CONFIG.MASTER_DECK_ID).makeCopy('TEMP kit ' + Date.now());
+  const copyFile = buildChapterDeck_(wines, 'TEMP kit ' + Date.now());
+  try {
+    return copyFile.getAs(MimeType.PDF);
+  } finally {
+    copyFile.setTrashed(true);
+  }
+}
+
+/** Copy the master deck and keep only this tasting's slides, in its order. Returns the new Drive file. */
+function buildChapterDeck_(wines, name, folder) {
+  const copyFile = folder ? DriveApp.getFileById(CONFIG.MASTER_DECK_ID).makeCopy(name, folder)
+                          : DriveApp.getFileById(CONFIG.MASTER_DECK_ID).makeCopy(name);
   try {
     const deck = SlidesApp.openById(copyFile.getId());
     const wanted = new Set(wines.flatMap(slideIds_));
@@ -106,10 +117,60 @@ function buildPresentationPdf_(wines) {
       if (s) s.move(pos++);
     }));
     deck.saveAndClose();
-    return copyFile.getAs(MimeType.PDF);
-  } finally {
+    return copyFile;
+  } catch (e) {
     copyFile.setTrashed(true);
+    throw e;
   }
+}
+
+/**
+ * ▶ Open presentation: the tasting's own Google Slides copy (only its wines, in its order), viewable by anyone
+ * with the link, so organizers can use Slides' Slideshow without a Google sign-in.
+ * Kept in the Drive folder PRESENTATION_FOLDER_ID (made on first use). Reused while the wine list is unchanged;
+ * rebuilt (old copy trashed) when it changes. deleteEvent trashes it too.
+ */
+function openPresentation(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const wines = eventWines_(ev.eventId);
+  if (!wines.length) throw new AppError('Save the wines first');
+  if (!CONFIG.MASTER_DECK_ID) throw new AppError('The presentation is not ready yet (the master slide deck has not been set up). Please ask the NTP admin.');
+  const key = wines.map(w => w.id).join('-');
+  const folder = presentationFolder_();
+  const mine = presentationFiles_(folder, ev.eventId);
+  let file = mine.find(f => f.getName().endsWith('[' + key + ']'));
+  if (!file) {
+    const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId) || { name: ev.chapterId };
+    file = buildChapterDeck_(wines, `${chapter.name} ${dateStr_(ev.date)} presentation — ${ev.eventId} [${key}]`, folder);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    mine.forEach(f => f.setTrashed(true));   // older copies (different wine list)
+  }
+  return { url: 'https://docs.google.com/presentation/d/' + file.getId() + '/edit?usp=sharing' };
+}
+
+/** Trash a tasting's presentation copies (when the tasting is deleted). */
+function trashEventPresentations_(eventId) {
+  const id = PROPS.getProperty('PRESENTATION_FOLDER_ID');
+  if (!id) return 0;
+  try {
+    const files = presentationFiles_(DriveApp.getFolderById(id), eventId);
+    files.forEach(f => f.setTrashed(true));
+    return files.length;
+  } catch (e) { console.warn('trashEventPresentations_: ' + e); return 0; }
+}
+
+function presentationFiles_(folder, eventId) {
+  const out = [], it = folder.searchFiles(`title contains '${eventId}' and trashed = false`);
+  while (it.hasNext()) out.push(it.next());
+  return out;
+}
+
+function presentationFolder_() {
+  const id = PROPS.getProperty('PRESENTATION_FOLDER_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder(`NTP chapter presentations (${CONFIG.ENVIRONMENT || 'DEV'})`);
+  PROPS.setProperty('PRESENTATION_FOLDER_ID', f.getId());
+  return f;
 }
 
 /** Printable score sheet: Name, Judge ✓, one column per wine (tasting order). Rows = tasters expected + 2 spare. */

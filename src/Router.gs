@@ -9,7 +9,8 @@
 // action name → { fn, auth }   auth: 'public' | 'taster' | 'organizer'
 const ACTIONS = {
   ping:          { fn: () => ({ ok: true, time: new Date().toISOString(), env: CONFIG.ENVIRONMENT || '',
-                                 build: typeof BUILD_INFO !== 'undefined' ? BUILD_INFO : null }), auth: 'public' },
+                                 build: typeof BUILD_INFO !== 'undefined' ? BUILD_INFO : null,
+                                 help: CONFIG.HELP_CONTACT }), auth: 'public' },
 
   // Organizer sign-in
   requestCode:   { fn: p => requestCode(p),   auth: 'public' },
@@ -43,6 +44,7 @@ const ACTIONS = {
   deleteEvent:   { fn: (p, ctx) => deleteEvent(p, ctx),  auth: 'organizer' },
   enterScores:   { fn: (p, ctx) => enterScores(p, ctx),  auth: 'organizer' },
   getKit:        { fn: (p, ctx) => getKit(p, ctx),       auth: 'organizer' },
+  openPresentation: { fn: (p, ctx) => openPresentation(p, ctx), auth: 'organizer' },
   getEventAdmin: { fn: (p, ctx) => getEventAdmin(p, ctx), auth: 'organizer' },
   getPresenter:  { fn: (p, ctx) => getPresenter(p, ctx), auth: 'organizer' },
   getManual:     { fn: (p, ctx) => getManual(p, ctx),    auth: 'organizer' },  // admin manual: admin only

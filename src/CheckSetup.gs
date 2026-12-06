@@ -51,8 +51,15 @@ function checkSetup() {
   const pageUrl = String(props.ORGANIZER_PAGE_URL || '').trim();
   if (!pageUrl) warn('ORGANIZER_PAGE_URL not set. Emails to new organizers won\'t include a sign-in link. Set it to the full organizer.html URL.');
   else if (!/^https?:\/\/.+organizer\.html$/.test(pageUrl)) warn('ORGANIZER_PAGE_URL should be the address of the organizer page, ending in organizer.html ' +
-    '(it is "' + pageUrl + '"). It is the sign-in link in emails. The help-desk link is SUPPORT_URL in Config.gs, not a Script Property.');
+    '(it is "' + pageUrl + '"). It is the sign-in link in emails. The help contact is HELP_CONTACT.');
   else ok('ORGANIZER_PAGE_URL = ' + pageUrl);
+  const help = String(props.HELP_CONTACT || '').trim();
+  if (props.HELP_EMAIL) warn('Script Property HELP_EMAIL is no longer used — rename it to HELP_CONTACT.');
+  if (!help) warn('HELP_CONTACT not set. No "Need help?" link on the sign-in page, and "Not approved" emails name no contact. ' +
+    'Set it to an email address or the help-desk web address.');
+  else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(help) && !/^https:\/\/\S+$/.test(help))
+    warn('HELP_CONTACT should be an email address or a web address starting https:// (it is "' + help + '").');
+  else ok('HELP_CONTACT = ' + help + ' (sign-in page "Need help?" link and "Not approved" emails)');
 
   // ---------- Master spreadsheet ----------
   let ss = null;

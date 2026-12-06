@@ -8,6 +8,8 @@
  *     ADMIN_EMAIL             you (gets notices, can do anything, approves organizers)
  *     ENVIRONMENT             DEV or PROD
  *     ORGANIZER_PAGE_URL      full URL of organizer.html, used as the link in emails (optional)
+ *     HELP_CONTACT            where people get help: an email address or a web address (help desk). Shown as the
+ *                             "Need help?" link on the sign-in page and in the "Not approved" email (optional)
  * This keeps IDs out of the public GitHub repo.
  */
 
@@ -19,6 +21,7 @@ const CONFIG = {
   get ADMIN_EMAIL()           { return PROPS.getProperty('ADMIN_EMAIL'); },
   get ENVIRONMENT()           { return PROPS.getProperty('ENVIRONMENT'); },
   get ORGANIZER_PAGE_URL()    { return String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim(); },
+  get HELP_CONTACT()          { return String(PROPS.getProperty('HELP_CONTACT') || '').trim(); },
 
   // Scoring scale (AWS 20-point scale by default — change if needed)
   SCORE_MIN: 0,
@@ -42,7 +45,6 @@ const CONFIG = {
   CODE_TTL_SECONDS: 10 * 60,        // emailed code valid 10 minutes
   SESSION_DAYS: 30,                 // organizer stays signed in 30 days
   MAX_CODE_REQUESTS_PER_HOUR: 5,
-  SUPPORT_URL: 'https://ntp-it.on.spiceworks.com',  // NTP-IT help desk, shown to people who need help
   EMAIL_SUBJECT_PREFIX: '[NTP-IT] ',
 
   // Test chapters: chapterIds starting with TEST_PREFIX are private sandboxes, hidden from the request form.

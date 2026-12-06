@@ -71,6 +71,7 @@ function createEvent(p, ctx) {
     pin: randomDigits_(4),
     createdBy: ctx.organizer.email,
     createdAt: new Date(),
+    currentPosition: 1,   // default: one wine at a time (the organizer can switch to all wines at once)
   };
   withLock_(() => appendRows_('Events', [ev]));
   return { eventId: ev.eventId, pin: ev.pin, joinToken: ev.joinToken };
@@ -91,6 +92,7 @@ function setWines(p, ctx) {
     appendRows_('EventWines', wines.map((id, i) => ({
       eventId: ev.eventId, position: i + 1, nationalWineId: id,
     })));
+    if (currentPos_(ev) > wines.length) updateCell_('Events', ev, 'currentPosition', 1);   // fewer wines now
   });
   return { count: wines.length };
 }
@@ -214,11 +216,14 @@ function posNum_(v) {
 
 /**
  * Delete a tasting and everything in it (Events, EventWines, Tasters, Scores), then refresh national stats.
- * Test chapters: just confirm in the page. Real chapters: p.confirm must be the tasting date (yyyy-mm-dd).
+ * Test chapters ("just testing"): their organizers can delete, with a simple confirm in the page.
+ * Real chapters: only the admin can delete, and p.confirm must be the tasting date (yyyy-mm-dd).
  */
 function deleteEvent(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   const date = dateStr_(ev.date);
+  if (!isTestChapter_(ev.chapterId) && !ctx.organizer.isAdmin)
+    throw new AppError('A real NTP tasting can only be deleted by the NTP admin.');
   if (!isTestChapter_(ev.chapterId) && String(p.confirm || '').trim() !== date)
     throw new AppError(`To delete this tasting, type its date exactly: ${date}`);
   const id = ev.eventId;
@@ -229,6 +234,7 @@ function deleteEvent(p, ctx) {
     events:  deleteRows_('Events',     r => r.eventId === id),
   }));
   CacheService.getScriptCache().remove('chap:' + id);
+  counts.presentations = trashEventPresentations_(id);
   if (counts.scores) recomputeNationalStats();   // so its scores drop out of the national results now
   console.log(`deleteEvent ${id} (${ev.chapterId}, ${date}) by ${ctx.organizer.email}: ${JSON.stringify(counts)}`);
   return Object.assign({ deleted: true }, counts);

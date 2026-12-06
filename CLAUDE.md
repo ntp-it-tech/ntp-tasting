@@ -33,6 +33,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `ADMIN_EMAIL` — ntp-it@americanwinesociety.net
 - `ENVIRONMENT` — DEV or PROD
 - `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns)
+- `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now ntp-it@AmericanWineSociety.net for testing; later the help desk https://ntp-it.on.spiceworks.com — just change the property
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
 - `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
 
@@ -46,7 +47,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Organizer registration
 - Anyone can click **Request organizer access** on the sign-in page → Organizers row with `active` FALSE, email to ADMIN_EMAIL.
 - Admin (signed in as ADMIN_EMAIL; must also have an active Organizers row) approves in **Manage organizers** on the organizer page (`organizer.html#admin`) → organizer emailed at once. Or tick `active` in the sheet → `processApprovals` trigger emails them within 10 min.
-- Admin screen also: add organizer directly, change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register or contact admin at <CONFIG.SUPPORT_URL>").
+- Admin screen also: add organizer directly, change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register or contact admin at <HELP_CONTACT>").
 - All app emails go through `sendMail_` and carry the `[NTP-IT]` subject prefix (CONFIG.EMAIL_SUBJECT_PREFIX).
 - Row state: active TRUE = can sign in; not active + no `approvedAt` = pending; not active + `approvedAt` = deactivated.
 - Tastings are scoped by chapter: organizers see only their own chapter's tastings (organizers of the same chapter share them).
@@ -83,7 +84,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - After changing `docs/`: commit and `git push`; GitHub Pages updates the live site in about a minute. Locally just reload.
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
-- End-to-end test of the tasting flow against the deployed web app (57 checks: setup, join/PIN, phone scoring, one-at-a-time, wine-by-wine reveal, paper grid, judges, faults, stats maths, close/reveal, delete): `node tools/e2e.mjs request <email>`, then `verify <email> <code>`, then `run`, then `signout`. Run it as an organizer of a test chapter; it deletes its own tasting. It also builds the offline kit (score sheet and presentation PDFs) and fetches the organizer manual.
+- End-to-end test of the tasting flow against the deployed web app (62 checks: setup, join/PIN, phone scoring, one-at-a-time, wine-by-wine reveal, paper grid, judges, faults, stats maths, close/reveal, delete): `node tools/e2e.mjs request <email>`, then `verify <email> <code>`, then `run`, then `signout`. Run it as an organizer of a test chapter; it deletes its own tasting. It also builds the offline kit (score sheet and presentation PDFs) and fetches the organizer manual.
 
 ## New season (once a year)
 - One master sheet per season. After the last tasting of the season, run **`startNewSeason`** in the Apps Script editor (`src/Season.gs`). It refuses while any tasting is open (`startNewSeasonForce` overrides).
@@ -104,13 +105,13 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Only copies: this Mac's `src/` and the Apps Script project — back them up. To edit: change the HTML, then Push + update DEV web app. To give someone the admin manual without making them admin, send them the file.
 
 ## Deleting a tasting
-- **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. Test chapters: a simple confirm. Real chapters: the organizer must type the tasting date (yyyy-mm-dd). Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.
+- **Delete tasting** card at the bottom of a tasting (`deleteEvent`): removes its Events, EventWines, Tasters and Scores rows (and its Google Slides copy) in one locked step, then runs `recomputeNationalStats` so its scores leave the national results. **Who:** test chapters ("just testing", chapterId TEST…) — their organizers, simple confirm. Real NTP tastings — **admin only**, must type the tasting date (yyyy-mm-dd); other organizers don't see the card and the server refuses. Logged with who deleted it. Never delete tasting rows by hand — leftover Scores rows still count nationally.
 
 ## Wines
 - `nationalWineId` is `NTPA` … `NTPL` (12 wines a year). Organizers see the IDs, start a new tasting with nothing ticked, tick the wines they pour (each ticked wine slots into standard order NTPA → NTPL), and can reorder with ↑/↓. Wines are labelled by ID everywhere (phones, grid, results, score sheet), shown in the chapter's order. EventWines.position stores the order as 1, 2, 3 (older letter rows A, B… are read as 1, 2…).
 
 ## Pacing and counts
-- Default: tasters can score all wines at once. **Score one wine at a time** (organizer status card) sets `Events.currentPosition` = 1; **Proceed to next wine ▶** / **◀ Back** move it; **All wines at once** clears it. Phones show earlier wines locked, the current one open, later ones hidden; `submitScores` accepts only the current wine. The organizer grid (paper entry) is never restricted.
+- Default: **one wine at a time** — `createEvent` sets `Events.currentPosition` = 1. **Proceed to next wine ▶** / **◀ Back** move it; **All wines at once** clears it; **Score one wine at a time** sets it back to 1. `setWines` resets it to 1 if the list shrank below it. Phones show earlier wines locked, the current one open, later ones hidden; `submitScores` accepts only the current wine. The organizer grid (paper entry) is never restricted.
 - Wine-by-wine reveal: in one-at-a-time mode the organizer presses **Reveal this wine** (the current wine only) before **Proceed to next wine**; Results table shows ✓ Revealed with **Hide** as undo. Stored in `Events.revealedWines` (comma list, reveal order). Phones get only revealed wines' names/stats (`getResults`), show them under "Revealed so far", and lock those wines; `submitScores` drops revealed wines. **Reveal all scores** (status `revealed`) reveals everything.
 - Organizer grid has a "Scored" count row per wine and "N taster(s) joined"; all live-updating every 10 s while open.
 
@@ -126,6 +127,12 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Certified Wine Judges
 - Tasters tick "I am an AWS Certified Wine Judge" when joining (`Tasters.isJudge`); organizers can set it per row in the grid (Judge column).
 - Chapter n/avg/median/SD/rank and the national avg are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.
+
+## Presentation at the event (Google Slides)
+- Tasting page card **Presentation → ▶ Open presentation** (`openPresentation`, Kit.gs): makes the tasting's own Google Slides copy (its wines, its order — same slide rules as the kit), shared **anyone with the link can view**, and opens it in a new tab; the organizer clicks Slideshow. Organizers need no Google account.
+- Copies live in the Drive folder Script Property `PRESENTATION_FOLDER_ID` (created on first use: "NTP chapter presentations (DEV|PROD)"), named `<chapter> <date> presentation — <eventId> [NTPA-NTPC-…]`. Reused while the wine list is unchanged; a changed list builds a new copy and trashes the old. **Delete tasting** trashes it. Clear the folder at season end.
+- The offline kit (PDF presentation + score sheet) is unchanged, for chapters without internet.
+- Projector safety: the tasting page's wine list is folded once wines are saved (Show wines / Hide wines); Results show "(name hidden)" for unrevealed wines while folded.
 
 ## Master slide deck convention
 - Speaker notes tag every slide: `WINE: NTPA` (a wine may have several slides — e.g. "pause to judge", reveal, committee descriptors — kept together in deck order), `ALWAYS` (title, education, "time to taste", closing slides), or nothing (left out of kits).

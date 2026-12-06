@@ -23,6 +23,7 @@
         <button class="secondary" id="resendCode" style="margin-top:6px">Email me a code again</button></p>
     </div>
     <p class="muted" style="margin-top:24px">Not registered yet? <a class="link" href="#request" id="toRequest">Request organizer access</a></p>
+    <p class="muted" id="helpLine" hidden>Need help? <span id="helpVerb"></span> <a class="link" id="helpLink" target="_blank" rel="noopener"></a></p>
     <p class="version" id="version">Server: checking…</p>
   </section>
 
@@ -126,11 +127,26 @@
     <button class="secondary" id="back">← All tastings</button>
     <h2 id="evTitle"></h2>
     <div class="card">
-      <strong>1. Wines</strong> <span class="muted">(tick the wines you're pouring — they go in standard order NTPA → NTPL; use ↑ ↓ to change it)</span>
-      <div id="wineChoices" class="checklist"></div>
-      <div id="wineOrder"></div>
-      <p class="range-error" id="winesHint" hidden></p>
-      <button id="saveEventWines">Save wines</button>
+      <div class="card-head">
+        <strong>1. Wines</strong>
+        <button class="secondary small" id="toggleWines" aria-expanded="false"></button>
+      </div>
+      <p class="muted" id="winesSummary"></p>
+      <div id="winesBody" hidden>
+        <span class="muted">(tick the wines you're pouring — they go in standard order NTPA → NTPL; use ↑ ↓ to change it)</span>
+        <div id="wineChoices" class="checklist"></div>
+        <div id="wineOrder"></div>
+        <p class="range-error" id="winesHint" hidden></p>
+        <button id="saveEventWines">Save wines</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Presentation</strong> <span class="muted">(your wines, in your tasting order)</span><br>
+      <button id="openPres">▶ Open presentation</button>
+      <p class="hint">Opens your Google Slides presentation in a new tab (no Google sign-in needed). The first time takes up to a minute; after that it opens at once, until you change the wines.
+        Drag that tab to the projector screen and click <b>Slideshow</b> (top right). Arrow keys or a clicker move the slides; Esc ends the show.
+        The presentation reveals the wines — keep this organizer page off the projector while you set up. Don't share the presentation link with tasters.</p>
     </div>
 
     <div class="card">
@@ -170,7 +186,7 @@
 
       <div id="paceBox" style="margin-top:14px">
         <div id="paceAll">
-          <span class="muted">Tasters can score all wines at once.</span><br>
+          <span class="muted">Tasters can score all wines at once. (New tastings start with one wine at a time.)</span><br>
           <button class="secondary" id="paceOne">Score one wine at a time</button>
           <p class="hint" id="paceHint" hidden></p>
         </div>
@@ -208,7 +224,7 @@
       <div id="stats"></div>
     </div>
 
-    <div class="card danger-zone">
+    <div class="card danger-zone" id="deleteCard">
       <strong>Delete this tasting</strong>
       <p class="muted" id="deleteHint"></p>
       <div id="deleteConfirmBox" hidden>
@@ -274,6 +290,19 @@ async function showVersion() {
   try {
     const d = await api('ping', {}, { quiet: true });
     const env = (d.env || '?').toUpperCase(), b = d.build;
+    // Script Property HELP_CONTACT: an email address or a help-desk web address.
+    const help = String(d.help || '');
+    if (/^[^@\s?&/:]+@[^@\s?&/]+$/.test(help)) {
+      $('#helpVerb').textContent = 'Email';
+      $('#helpLink').textContent = help;
+      $('#helpLink').href = 'mailto:' + help + '?subject=' + encodeURIComponent('NTP tasting — help with the organizer page');
+      $('#helpLine').hidden = false;
+    } else if (/^https:\/\/\S+$/.test(help)) {
+      $('#helpVerb').textContent = 'Visit';
+      $('#helpLink').textContent = 'the NTP help desk';
+      $('#helpLink').href = help;
+      $('#helpLine').hidden = false;
+    }
     el.textContent = `Server: ${env} · ${b ? 'rev ' + b.rev + ' · ' + b.at : 'rev unknown'}`;
     el.className = 'version ' + (env === 'PROD' ? 'prod' : 'dev');
     if (env !== window.API_ENV) {   // config.js and the server's ENVIRONMENT property disagree
@@ -672,9 +701,12 @@ $('#back').onclick = loadEvents;
 
 // ---------- Delete tasting ----------
 function renderDelete() {
+  // Test chapters: their organizers can delete. Real NTP tastings: only the admin (and the card is hidden from others).
+  const isAdmin = !!(Session.get() || {}).isAdmin;
+  $('#deleteCard').hidden = !current.isTest && !isAdmin;
   $('#deleteHint').textContent = current.isTest
     ? 'Removes this test tasting completely: its wines, tasters and scores. This can\'t be undone.'
-    : 'Removes this tasting completely: its wines, tasters and every score, which also takes them out of the national results. This can\'t be undone.';
+    : 'Admin only: removes this real NTP tasting completely — its wines, tasters and every score, which also takes them out of the national results. This can\'t be undone.';
   $('#deleteConfirmBox').hidden = !!current.isTest;
   $('#deleteConfirm').value = '';
   $('#deleteConfirm').placeholder = current.date;
@@ -711,6 +743,7 @@ async function openEvent(eventId) {
     $('#evLink').value = `${base}?e=${current.eventId}&t=${current.joinToken}${srv}`;
     renderQr();
     renderDelete();
+    setNamesShown(!current.wines.length);   // projector-safe: names hidden once wines are saved
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
     if (current.wines.length) loadStats(true);
     show('event');
@@ -808,6 +841,13 @@ function renderPace() {
   $('#paceOneBox').hidden = !cur;
   updateWineHints();
   if (!cur) return;
+  if (!w.length) {   // new tasting: one at a time is the default, but there's nothing to score yet
+    $('#curId').textContent = '—';
+    $('#curOf').textContent = '(save the wines in step 1 first)';
+    $('#curCount').textContent = '';
+    ['#curBack', '#curReveal', '#curNext'].forEach(b => $(b).disabled = true);
+    return;
+  }
   const wine = w[cur - 1] || {};
   $('#curId').textContent = wine.id || '?';
   $('#curOf').textContent = `(${cur} of ${w.length})`;
@@ -884,8 +924,37 @@ $('#wineOrder').addEventListener('click', e => {
   msg('');
 });
 $('#saveEventWines').onclick = async () => {
-  try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved'); }
+  try { await orgApi('setWines', { eventId: current.eventId, wines: order }); await openEvent(current.eventId); msg('Wines saved — the list is now hidden (Show wines to see it again).'); }
   catch (e) { msg(e.message, true); }
+};
+
+// ---------- Wine names: hidden by default (the laptop may be on the projector) ----------
+let namesShown = false;
+function setNamesShown(v) {
+  namesShown = v;
+  $('#winesBody').hidden = !v;
+  $('#toggleWines').textContent = v ? 'Hide wines ▴' : 'Show wines ▾';
+  $('#toggleWines').setAttribute('aria-expanded', String(v));
+  const saved = current ? current.wines.map(w => w.id) : [];
+  $('#winesSummary').textContent = v ? '' : saved.length
+    ? `${saved.length} wine(s) saved, in tasting order: ${saved.join(' · ')}. Names hidden — safe to show on a projector.`
+    : 'No wines saved yet.';
+}
+$('#toggleWines').onclick = () => { setNamesShown(!namesShown); if (current && current.wines.length) loadStats(true); };
+
+// ---------- Presentation: the tasting's own Google Slides copy, opened in a new tab ----------
+$('#openPres').onclick = async () => {
+  if (!current.wines.length) return msg('Save the wines in step 1 first.', true);
+  // Open the tab now (in the click) so the pop-up blocker allows it; send it to Slides when the link is ready.
+  const win = window.open('', '_blank');
+  if (win) win.document.write('<title>Presentation</title><p style="font:20px system-ui;margin:40px">Preparing your presentation — the first time takes up to a minute…</p>');
+  try {
+    msg('Preparing your presentation…');
+    const d = await orgApi('openPresentation', { eventId: current.eventId });
+    if (win && !win.closed) win.location = d.url;
+    else if (!window.open(d.url, '_blank')) return msg('Your browser blocked the new tab. Allow pop-ups for this site, then click Open presentation again.', true);
+    msg('Presentation opened in a new tab — click Slideshow there.');
+  } catch (e) { if (win) win.close(); msg(e.message, true); }
 };
 
 // ---------- Offline kit ----------
@@ -1000,7 +1069,7 @@ async function loadStats(quiet) {
       : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
       : '<span class="muted">Hidden</span>';
     $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th class="hide-col">n</th><th>Avg</th><th>Medal (avg)</th><th class="hide-col">SD</th><th class="hide-col">Rank</th><th class="judge-col hide-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge medal</th><th class="judge-col hide-col">Wine Judge SD</th><th>National avg</th><th>National medal</th><th class="judge-col">Wine Judge national avg</th><th class="judge-col">Wine Judge national medal</th><th>Faults</th><th>Tasters</th></tr>
-      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${esc(w.name || '')}</td><td class="hide-col">${w.n}</td>
+      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${namesShown || all || shown.has(w.id) ? esc(w.name || '') : '<span class="muted">(name hidden)</span>'}</td><td class="hide-col">${w.n}</td>
       <td>${num1(w.mean)}</td><td class="medal-cell">${medalBadge(w.medal, w.medalAvg)}</td><td class="hide-col">${num1(w.stdev)}</td><td class="hide-col">${w.rank ?? '–'}</td>
       <td class="judge-col hide-col">${w.judge ? w.judge.n : 0}</td><td class="judge-col">${num1(w.judge && w.judge.mean)}</td>
       <td class="judge-col medal-cell">${w.judge ? medalBadge(w.judge.medal, w.judge.medalAvg) : '–'}</td><td class="judge-col hide-col">${w.judge && w.judge.n ? num1(w.judge.stdev) : '–'}</td>

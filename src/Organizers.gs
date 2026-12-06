@@ -192,7 +192,8 @@ function sendWelcome_(email, name, chapterName) {
 }
 
 function notApprovedText_() {
-  return `Not approved. Please register or contact admin at ${CONFIG.SUPPORT_URL}`;
+  const help = CONFIG.HELP_CONTACT;   // Script Property: email or help-desk web address
+  return help ? `Not approved. Please register or contact admin at ${help}` : 'Not approved. Please register or contact the NTP admin.';
 }
 
 function signInHelp_() {
