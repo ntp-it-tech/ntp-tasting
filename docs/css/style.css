@@ -153,3 +153,58 @@ button.danger:hover { background: #8c0019; }
 .env-tag { background: #e8a400; color: #000; padding: 1px 8px; border-radius: 4px; font-size: 13px; font-weight: 700; margin-left: 8px; vertical-align: middle; }
 .env-tag.prod { background: #b00020; color: #fff; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Theme quiz */
+.quiz-table { width: 100%; border-collapse: collapse; }
+.quiz-table td { border-top: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+.quiz-table tr.is-live td { background: #fff6e0; }
+.quiz-btns { white-space: nowrap; text-align: right; }
+.quiz-btns button { margin: 2px 0 2px 4px; }
+.quiz-live { border: 2px solid var(--wine); border-radius: 10px; padding: 12px; margin: 10px 0; background: #fffafc; }
+.quiz-now { font-size: 18px; margin-bottom: 6px; }
+.quiz-bars { margin: 10px 0; }
+.quiz-barrow { display: grid; grid-template-columns: 2em minmax(8em, 1fr) minmax(4em, 2fr) 3em; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.quiz-barrow.ok { background: #e6f4ea; font-weight: 600; }
+.qb-letter { font-weight: 700; color: var(--wine); }
+.qb-bar { background: #eee; border-radius: 6px; height: 18px; overflow: hidden; }
+.qb-bar span { display: block; height: 100%; background: var(--wine); }
+.quiz-barrow.ok .qb-bar span { background: #1f7a3a; }
+.qb-n { text-align: right; }
+.quiz-own { margin-top: 14px; }
+.quiz-own summary { cursor: pointer; }
+.quiz-edit { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0; background: #fff; }
+.quiz-edit .qe-q { width: 100%; }
+.qe-choice { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: normal; }
+.qe-choice .qe-c { flex: 1; margin: 0; }
+.qe-choice input[type=radio] { width: auto; margin: 0; }
+.quiz-overlay { position: fixed; inset: 0; background: #1b0a12; color: #fff; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 4vh 4vw; }
+.quiz-overlay[hidden] { display: none; }
+.quiz-screen { width: min(1100px, 100%); }
+.quiz-label { font-size: 24px; opacity: .8; margin-bottom: 8px; }
+.quiz-screen h2 { font-size: clamp(28px, 4.5vw, 56px); line-height: 1.2; margin: 0 0 24px; color: #fff; }
+.quiz-choices { font-size: clamp(22px, 3vw, 40px); }
+.quiz-choice { background: rgba(255,255,255,.1); border-radius: 12px; padding: 14px 20px; margin: 10px 0; }
+.quiz-choice b { margin-right: 12px; color: #f2c14e; }
+.quiz-overlay .quiz-barrow { font-size: clamp(20px, 2.6vw, 36px); grid-template-columns: 1.6em minmax(6em, 1fr) minmax(4em, 1.5fr) 2.5em; }
+.quiz-overlay .quiz-barrow.ok { background: rgba(80,200,120,.25); }
+.quiz-overlay .qb-letter { color: #f2c14e; }
+.quiz-overlay .qb-bar { background: rgba(255,255,255,.15); height: 28px; }
+.quiz-overlay .muted { color: #ddd; font-size: 22px; }
+.quiz-foot { font-size: 22px; opacity: .85; }
+.quiz-bar { margin-top: 24px; }
+/* Phones */
+.quiz-phone { border: 2px solid var(--wine); }
+.quiz-phone .qp-choices button { display: block; width: 100%; text-align: left; margin: 8px 0; }
+.quiz-phone .qp-choices button.picked { outline: 3px solid #f2c14e; }
+/* Admin-only tools on the tastings screen */
+.admin-tools { border-left: 4px solid var(--wine); }
+.admin-tools .muted { margin: 4px 0 8px; }
+/* NTP admin looking at a chapter's tasting: read only — everything that runs a tasting is hidden
+   (body.read-only is set per tasting; the admin's own TEST chapter tastings run normally) */
+.admin-only { display: none; }
+body.read-only .admin-only { display: block; }
+body.read-only .run-only,
+body.read-only #wineOrder button,
+body.read-only #quizList button,
+body.read-only #quizLive button { display: none !important; }
+.admin-note { background: #fff4d6; border-left: 4px solid #e8a400; padding: 8px 12px; border-radius: 4px; }

@@ -45,6 +45,15 @@ const ACTIONS = {
   enterScores:   { fn: (p, ctx) => enterScores(p, ctx),  auth: 'organizer' },
   getKit:        { fn: (p, ctx) => getKit(p, ctx),       auth: 'organizer' },
   openPresentation: { fn: (p, ctx) => openPresentation(p, ctx), auth: 'organizer' },
+
+  // Theme quiz (Quiz.gs)
+  adminGetQuiz:     { fn: (p, ctx) => adminGetQuiz(ctx),          auth: 'organizer' },
+  adminSaveQuiz:    { fn: (p, ctx) => adminSaveQuiz(p, ctx),      auth: 'organizer' },
+  getEventQuiz:     { fn: (p, ctx) => getEventQuiz(p, ctx),       auth: 'organizer' },
+  saveEventQuiz:    { fn: (p, ctx) => saveEventQuiz(p, ctx),      auth: 'organizer' },
+  setQuizLive:      { fn: (p, ctx) => setQuizLive(p, ctx),        auth: 'organizer' },
+  getQuiz:          { fn: (p, ctx) => getQuiz(p, ctx),            auth: 'taster' },
+  submitQuizAnswer: { fn: (p, ctx) => submitQuizAnswer(p, ctx),   auth: 'taster' },
   getEventAdmin: { fn: (p, ctx) => getEventAdmin(p, ctx), auth: 'organizer' },
   getPresenter:  { fn: (p, ctx) => getPresenter(p, ctx), auth: 'organizer' },
   getManual:     { fn: (p, ctx) => getManual(p, ctx),    auth: 'organizer' },  // admin manual: admin only

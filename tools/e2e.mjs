@@ -59,7 +59,8 @@ try {
     if (!/^\d{6}$/.test(a2 || '')) stop(`Missing the 6-digit code. Type it after the email:\n  tools/e2e.mjs verify ${a1} 123456`);
     const d = await call('verifyCode', { email: a1, code: a2 });
     fs.writeFileSync(SESSION_FILE, JSON.stringify(d), { mode: 0o600 });
-    console.log('Signed in:', d.chapterName, d.isAdmin ? '(admin)' : '', '\nNext: tools/e2e.mjs run'); process.exit(0);
+    console.log('Signed in:', d.chapterName, d.isAdmin ? '(admin)' : '', '\nNext: tools/e2e.mjs run');
+    process.exit(0);
   }
   if (cmd === 'signout') { await call('signOut', { session: readSession().session }); fs.unlinkSync(SESSION_FILE); console.log('Signed out'); process.exit(0); }
 } catch (e) { if (e.api) stop('Server says: ' + e.message); throw e; }
@@ -74,6 +75,12 @@ try {
   console.log('\n1. Connection and sign-in');
   check('ping', (await call('ping')).ok === true);
   const me = await org('me');
+  if (me.canCreate === false) {
+    console.log('\nThis admin\'s Organizers row is in a real chapter (' + me.chapterName + '), and the admin may run tastings only in\n' +
+                'their own TEST chapter. Give the admin\'s row a TEST chapter (Manage organizers → Change chapter →\n' +
+                '"New private test chapter"), or sign in with a test-chapter organizer\'s email.');
+    process.exit(1);
+  }
   check('me returns organizer', !!me.email, JSON.stringify(me.chapterName));
   await expectError('organizer action without session refused', () => call('listEvents'), /sign in/i);
   const wines = await org('listWines');
@@ -186,7 +193,38 @@ try {
   check('national block present', Array.isArray(r.national), `${(r.national || []).length} rows (refreshes every 10 min)`);
   await expectError('setWines refused after close', () => org('setWines', { eventId: ev.eventId, wines: ['NTPA'] }), /before the event closes/i);
 
-  console.log('\n9. Offline kit and manual');
+  console.log('\n9. Theme quiz');
+  await expectError('quiz question without a correct answer refused', () => org('saveEventQuiz', { eventId: ev.eventId,
+    questions: [{ question: 'Q?', choices: ['a', 'b'], answer: '' }] }), /correct/i);
+  let qz = await org('saveEventQuiz', { eventId: ev.eventId, questions: [{ question: 'Which grape is the theme?', choices: ['Syrah', 'Grenache', 'Mourvèdre', ''], answer: 'B' }] });
+  const own = qz.questions.filter(q => q.own);
+  check('own quiz question saved (3 choices, answer B)', own.length === 1 && own[0].choices.length === 3 && own[0].answer === 'B', JSON.stringify(own));
+  const qid = own[0].questionId;
+  const Q = (action, who, extra = {}) => call(action, { ...access, tasterId: who.tasterId, ...extra });
+  check('no quiz on phones until asked', (await Q('getQuiz', ann)).live === null);
+  await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'room' });
+  check('ask the room: phones told to look at the screen', (await Q('getQuiz', ann)).live.mode === 'room');
+  await expectError('no phone answers in room mode', () => Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' }), /finished/i);
+  await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'phones' });
+  let lv = (await Q('getQuiz', ann)).live;
+  check('phones get the question, not the answer', lv.question && lv.choices.length === 3 && lv.answer === undefined && !('tally' in lv), JSON.stringify(lv));
+  check('results poll carries the quiz key', !!(await Q('getResults', bob)).quiz);
+  await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' });
+  await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'B' });   // changed her mind
+  await Q('submitQuizAnswer', bob, { questionId: qid, choice: 'C' });
+  await Q('submitQuizAnswer', jo, { questionId: qid, choice: 'B' });
+  await expectError('answer not in the choices refused', () => Q('submitQuizAnswer', bob, { questionId: qid, choice: 'D' }), /Pick one/i);
+  check('changed answer replaces the old one', (await Q('getQuiz', ann)).live.mine === 'B');
+  qz = await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'phones', state: 'answer' });
+  const t = qz.questions.find(q => q.questionId === qid).tally;
+  check('chapter tally: 3 answers, 2 correct (67%)', t.n === 3 && t.correct === 2 && t.pct === 67 && t.counts.C === 1, JSON.stringify(t));
+  lv = (await Q('getQuiz', bob)).live;
+  check('after Show answer phones see answer + tally', lv.answer === 'B' && lv.tally.n === 3 && lv.mine === 'C', JSON.stringify(lv));
+  await expectError('answers closed once shown', () => Q('submitQuizAnswer', bob, { questionId: qid, choice: 'B' }), /closed/i);
+  await org('setQuizLive', { eventId: ev.eventId, questionId: '' });
+  check('ended: phones clear', (await Q('getQuiz', ann)).live === null && !(await Q('getResults', ann)).quiz);
+
+  console.log('\n10. Offline kit and manual');
   const k = await org('getKit', { eventId: ev.eventId, tasters: 30 });
   check('score sheet PDF builds', Buffer.from(k.scoreSheet.base64, 'base64').subarray(0, 4).toString() === '%PDF');
   if (k.presentation) check('presentation PDF builds', Buffer.from(k.presentation.base64, 'base64').subarray(0, 4).toString() === '%PDF');
@@ -197,11 +235,12 @@ try {
   check('presentation reused while wines unchanged', p2.url === p1.url, p2.url);
   check('organizer manual served', ((await org('getManual', { which: 'organizer' })).html || '').length > 10000);
 
-  console.log('\n10. Delete tasting');
+  console.log('\n11. Delete tasting');
   if (!adm.isTest) await expectError('delete needs the date typed (real chapter)', () => org('deleteEvent', { eventId: ev.eventId, confirm: 'nope' }), /type its date/i);
   r = await org('deleteEvent', { eventId: ev.eventId, confirm: today });
   check('deleted: 1 event, 4 wines, 5 tasters, 20 scores', r.events === 1 && r.wines === 4 && r.tasters === 5 && r.scores === 20, JSON.stringify(r));
   check('presentation copy trashed with the tasting', r.presentations === 1, JSON.stringify(r));
+  check('quiz answers and own questions deleted with it', r.quizAnswers === 3 && r.quizQuestions === 1, JSON.stringify(r));
   ev = null;
 } catch (e) {
   fail++; failures.push('stopped: ' + e.message); console.log('\n  ✗ STOPPED: ' + (e.stack || e.message));

@@ -55,12 +55,19 @@ function adminSaveWines(p, ctx) {
 }
 
 function listEvents(ctx) {
-  return findRows_('Events', e => e.chapterId === ctx.organizer.chapterId)
-    .map(e => ({ eventId: e.eventId, date: dateStr_(e.date), status: e.status }))
-    .sort((a, b) => b.date.localeCompare(a.date));   // newest first
+  // Organizers: their chapter's tastings. The NTP admin: every chapter's (to look in on, or delete).
+  const all = !!ctx.organizer.isAdmin;
+  const names = all ? Object.fromEntries(readTable_('Chapters').map(c => [c.chapterId, c.name])) : {};
+  return findRows_('Events', e => all || e.chapterId === ctx.organizer.chapterId)
+    .map(e => Object.assign({ eventId: e.eventId, date: dateStr_(e.date), status: e.status },
+      all ? { chapterName: names[e.chapterId] || e.chapterId, isTest: isTestChapter_(e.chapterId),
+              mine: e.chapterId === ctx.organizer.chapterId } : {}))
+    .sort((a, b) => b.date.localeCompare(a.date) || String(a.chapterName || '').localeCompare(String(b.chapterName || '')));   // newest first
 }
 
 function createEvent(p, ctx) {
+  if (ctx.organizer.isAdmin && !adminTesting_(ctx))
+    throw new AppError('The NTP admin doesn\'t run chapter tastings. To try one out, give your organizer row a TEST chapter.');
   const date = p.date || Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
   const ev = {
     eventId: 'EVT' + Date.now().toString(36).toUpperCase(),
@@ -79,7 +86,7 @@ function createEvent(p, ctx) {
 
 /** p.wines = ['NTPA', 'NTPC', ...] in the chapter's tasting order (position 1, 2, 3 … is stored). */
 function setWines(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   if (ev.status !== CONFIG.STATUS.SETUP && ev.status !== CONFIG.STATUS.OPEN)
     throw new AppError('Wines can only be changed before the event closes');
 
@@ -98,7 +105,7 @@ function setWines(p, ctx) {
 }
 
 function setStatus(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const allowed = Object.values(CONFIG.STATUS);
   if (!allowed.includes(p.status)) throw new AppError('Bad status');
   withLock_(() => updateCell_('Events', ev, 'status', p.status));
@@ -111,7 +118,7 @@ function setStatus(p, ctx) {
  * p.position = '' (or 0) goes back to all wines at once.
  */
 function setCurrentWine(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const count = findRows_('EventWines', r => r.eventId === ev.eventId).length;
   const pos = Number(p.position) || '';
   if (pos !== '' && (pos < 1 || pos > count)) throw new AppError('No wine at that position');
@@ -124,7 +131,7 @@ function setCurrentWine(p, ctx) {
  * Status "revealed" still reveals everything at once.
  */
 function setRevealed(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const ids = eventWines_(ev.eventId).map(w => w.id);
   if (!ids.includes(p.wineId)) throw new AppError('That wine is not in this tasting');
   let list = revealedIds_(ev).filter(id => id !== p.wineId);
@@ -146,7 +153,7 @@ function currentPos_(ev) {
 
 /** Issue a new join token + PIN (kills a link that got passed around). */
 function newJoinLink(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const joinToken = randomToken_(24), pin = randomDigits_(4);
   withLock_(() => {
     updateCell_('Events', ev, 'joinToken', joinToken);
@@ -175,7 +182,9 @@ function getEventAdmin(p, ctx) {
     (scores[s.tasterId] = scores[s.tasterId] || {})[s.nationalWineId] = s.score;
     (conditions[s.tasterId] = conditions[s.tasterId] || {})[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
   });
+  const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId);
   return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status, isTest: isTestChapter_(ev.chapterId),
+           chapterName: chapter ? chapter.name : ev.chapterId, canRun: canRunEvent_(ev, ctx),
            orderedWines: orderedWines_(ev.chapterId),
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
            scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX, currentPosition: currentPos_(ev), revealed: revealedIds_(ev),
@@ -231,6 +240,8 @@ function deleteEvent(p, ctx) {
     scores:  deleteRows_('Scores',     r => r.eventId === id),
     tasters: deleteRows_('Tasters',    r => r.eventId === id),
     wines:   deleteRows_('EventWines', r => r.eventId === id),
+    quizAnswers:   deleteRows_('QuizAnswers',   r => r.eventId === id),
+    quizQuestions: deleteRows_('QuizQuestions', r => r.eventId === id),   // its own extras only
     events:  deleteRows_('Events',     r => r.eventId === id),
   }));
   CacheService.getScriptCache().remove('chap:' + id);

@@ -107,18 +107,37 @@
     <div id="ordersByChapter"></div>
   </section>
 
+  <!-- Admin: this season's national theme quiz -->
+  <section id="quizAdmin" data-view hidden>
+    <button class="secondary" id="quizAdminBack">← All tastings</button>
+    <h2>This season's theme quiz</h2>
+    <p class="hint">Every chapter gets these questions, in this order, on its tasting page (organizers can add their own after them).
+      Each question needs at least answers A and B; tick the correct one. Leave a whole row empty to remove it.
+      Chapters' answers are tallied, and the tasting page shows the national % correct for each question.</p>
+    <div id="quizAdminEditor"></div>
+    <button class="secondary" id="quizAdminAdd">Add a question</button>
+    <button id="quizAdminSave">Save quiz</button>
+  </section>
+
   <!-- Events list -->
   <section id="events" data-view hidden>
-    <h2>Your tastings</h2>
+    <div class="card admin-tools" id="adminTools" hidden>
+      <strong>NTP admin</strong>
+      <p class="muted">National settings for every chapter. Chapter organizers don't see these.</p>
+      <button class="secondary" id="manageOrgs">Manage organizers <span id="pendingBadge"></span></button>
+      <button class="secondary" id="manageWines">Manage wines</button>
+      <button class="secondary" id="manageQuiz">Manage quiz (national questions)</button>
+      <button class="secondary" id="wineOrders">Wine orders <span id="ordersBadge"></span></button>
+      <button class="secondary" id="adminManual">Admin manual</button>
+    </div>
+    <h2 id="eventsTitle">Your tastings</h2>
     <div id="eventList"></div>
-    <label for="newDate">New tasting date</label>
-    <input id="newDate" type="date">
-    <button id="create">Create tasting</button>
-    <button class="secondary" id="manageOrgs" hidden>Manage organizers <span id="pendingBadge"></span></button>
-    <button class="secondary" id="manageWines" hidden>Manage wines</button>
-    <button class="secondary" id="wineOrders" hidden>Wine orders <span id="ordersBadge"></span></button>
+    <div id="createBox">
+      <label for="newDate">New tasting date</label>
+      <input id="newDate" type="date">
+      <button id="create">Create tasting</button>
+    </div>
     <button class="secondary" id="orgManual">Organizer manual</button>
-    <button class="secondary" id="adminManual" hidden>Admin manual</button>
     <button class="secondary" id="signout">Sign out</button>
   </section>
 
@@ -126,6 +145,7 @@
   <section id="event" data-view hidden>
     <button class="secondary" id="back">← All tastings</button>
     <h2 id="evTitle"></h2>
+    <p class="admin-note admin-only">Viewing as <b>NTP Admin</b> — read only. The chapter's organizers run this tasting; you can look at the wines, results and quiz, or delete it.</p>
     <div class="card">
       <div class="card-head">
         <strong>1. Wines</strong>
@@ -133,15 +153,15 @@
       </div>
       <p class="muted" id="winesSummary"></p>
       <div id="winesBody" hidden>
-        <span class="muted">(tick the wines you're pouring — they go in standard order NTPA → NTPL; use ↑ ↓ to change it)</span>
-        <div id="wineChoices" class="checklist"></div>
+        <span class="muted run-only">(tick the wines you're pouring — they go in standard order NTPA → NTPL; use ↑ ↓ to change it)</span>
+        <div id="wineChoices" class="checklist run-only"></div>
         <div id="wineOrder"></div>
         <p class="range-error" id="winesHint" hidden></p>
-        <button id="saveEventWines">Save wines</button>
+        <button id="saveEventWines" class="run-only">Save wines</button>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card run-only">
       <strong>Presentation</strong> <span class="muted">(your wines, in your tasting order)</span><br>
       <button id="openPres">▶ Open presentation</button>
       <p class="hint">Opens your Google Slides presentation in a new tab (no Google sign-in needed). The first time takes up to a minute; after that it opens at once, until you change the wines.
@@ -149,7 +169,7 @@
         The presentation reveals the wines — keep this organizer page off the projector while you set up. Don't share the presentation link with tasters.</p>
     </div>
 
-    <div class="card">
+    <div class="card run-only">
       <strong>2. Tasting link for members</strong> — PIN <strong id="evPin"></strong>
       <div class="link-row">
         <div id="qrSmall" class="qr-small" title="Show full screen"></div>
@@ -180,11 +200,13 @@
     <div class="card">
       <strong>3. Scoring</strong> — status: <span id="evStatus" class="status"></span><br>
       <p class="hint" id="noWinesHint" hidden>Save the wines in step 1 first. Then you can open scoring.</p>
+      <div class="run-only">
       <button class="secondary" data-status="open">Open scoring</button>
       <button class="secondary" data-status="closed">Close scoring</button>
       <button class="secondary" data-status="revealed">Reveal all scores</button>
+      </div>
 
-      <div id="paceBox" style="margin-top:14px">
+      <div id="paceBox" class="run-only" style="margin-top:14px">
         <div id="paceAll">
           <span class="muted">Tasters can score all wines at once. (New tastings start with one wine at a time.)</span><br>
           <button class="secondary" id="paceOne">Score one wine at a time</button>
@@ -201,14 +223,14 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card run-only">
       <strong>Offline kit</strong> <span class="muted">(no internet at your event)</span><br>
       <label for="kitTasters">Tasters expected <span class="muted">(rows on the score sheet; 2 spare rows are added)</span></label>
       <input id="kitTasters" type="number" min="1" max="200" value="20" inputmode="numeric" style="max-width:8em">
       <button id="kit">Download presentation + score sheet (PDF)</button>
     </div>
 
-    <div class="card">
+    <div class="card run-only">
       <strong>Enter scores</strong> <span class="muted">(from paper sheets, or live)</span>
       <div><span id="scoredCount"></span> <span class="muted" id="liveNote"></span></div>
       <p class="hint">Under each score is the wine's condition (Sound unless changed). Tab jumps from score to score, so paper entry stays quick. Click a dropdown only when a taster marked a fault.</p>
@@ -220,8 +242,35 @@
 
     <div class="card">
       <strong>Results</strong> <button class="secondary" id="refresh">Refresh</button>
-      <div class="muted">Scoring one wine at a time? Use <b>Reveal this wine</b> above after each wine. Tasters see it within 15 seconds; revealed wines can't be re-scored.</div>
+      <div class="muted run-only">Scoring one wine at a time? Use <b>Reveal this wine</b> above after each wine. Tasters see it within 15 seconds; revealed wines can't be re-scored.</div>
       <div id="stats"></div>
+    </div>
+
+    <div class="card" id="quizCard">
+      <strong>Theme quiz</strong> <button class="secondary small" id="quizRefresh">Refresh</button>
+      <p class="muted run-only">Run one question at a time. <b>Ask the room</b>: the question goes on the projector and people answer aloud.
+        <b>Send to phones</b>: everyone taps an answer on their phone, and you see the chapter's tally.</p>
+      <div id="quizLive" class="quiz-live" hidden></div>
+      <div id="quizList"></div>
+      <details class="quiz-own run-only" id="quizOwn">
+        <summary>Add your own questions <span class="muted">(this tasting only — shows the answers, so keep it off the projector)</span></summary>
+        <div id="quizOwnEditor"></div>
+        <button class="secondary" id="quizOwnAdd">Add a question</button>
+        <button id="quizOwnSave">Save my questions</button>
+      </details>
+    </div>
+
+    <div id="quizOverlay" class="quiz-overlay" hidden>
+      <div class="quiz-screen">
+        <div class="quiz-label" id="qoLabel"></div>
+        <h2 id="qoQuestion"></h2>
+        <div id="qoChoices" class="quiz-choices"></div>
+        <p class="quiz-foot" id="qoFoot"></p>
+        <div class="quiz-bar">
+          <button id="qoAnswer">Show answer</button>
+          <button class="secondary" id="qoClose">Close (Esc)</button>
+        </div>
+      </div>
     </div>
 
     <div class="card danger-zone" id="deleteCard">
@@ -263,7 +312,7 @@ $('#verify').onclick = async () => {
   try { Session.set(await api('verifyCode', { email: $('#email').value, code: $('#code').value })); start(); }
   catch (e) { msg(e.message, true); }
 };
-$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); $('#who').textContent = 'Organizer';
+$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); document.body.classList.remove('admin-view', 'read-only'); $('#who').textContent = 'Organizer'; document.title = 'Organizer — National Tasting';
   $('#sendCode').hidden = false; $('#codeBox').hidden = true; $('#code').value = ''; show('signin'); };
 
 async function start() {
@@ -272,11 +321,13 @@ async function start() {
   try {
     const [me, wines] = await Promise.all([orgApi('me'), orgApi('listWines')]);
     Session.set(Object.assign(s, me)); allWines = wines;
-    $('#who').textContent = `${me.chapterName} — ${me.name || me.email}`;
-    $('#manageOrgs').hidden = !me.isAdmin;
-    $('#manageWines').hidden = !me.isAdmin;
-    $('#wineOrders').hidden = !me.isAdmin;
-    $('#adminManual').hidden = !me.isAdmin;
+    // The admin is labelled Admin, never as a chapter organizer (their Organizers row is only for signing in)
+    $('#who').textContent = me.isAdmin ? `NTP Admin — ${me.name || me.email}` : `${me.chapterName} — ${me.name || me.email}`;
+    document.title = (me.isAdmin ? 'Admin' : 'Organizer') + ' — National Tasting';
+    $('#adminTools').hidden = !me.isAdmin;
+    document.body.classList.toggle('admin-view', !!me.isAdmin);   // admin: looks at chapter tastings, runs only their own TEST chapter's
+    $('#createBox').hidden = me.canCreate === false;
+    $('#eventsTitle').textContent = me.isAdmin ? 'All chapters\' tastings' : 'Your tastings';
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
     if (me.isAdmin) orgApi('adminListOrders', {}, { quiet: true }).then(d => { ordersData = d; renderOrders(); }).catch(() => {});
@@ -685,12 +736,13 @@ $('#addOrg').onclick = async () => {
 };
 
 // ---------- Events ----------
+const isAdminView = () => document.body.classList.contains('admin-view');
 async function loadEvents() {
   const list = await orgApi('listEvents');
   $('#eventList').innerHTML = list.length ? list.map(e =>
-    `<div class="card row"><span>${String(e.date).slice(0, 10)} · ${e.status}</span>
+    `<div class="card row"><span>${String(e.date).slice(0, 10)}${e.chapterName ? ' · <b>' + esc(e.chapterName) + '</b>' + (e.mine ? ' <span class="muted">(your test chapter)</span>' : e.isTest ? ' <span class="muted">(test)</span>' : '') : ''} · ${e.status}</span>
      <button class="secondary" onclick="openEvent('${e.eventId}')">Open</button></div>`).join('')
-    : '<p class="muted">No tastings yet.</p>';
+    : `<p class="muted">${isAdminView() ? 'No chapter has a tasting yet.' : 'No tastings yet.'}</p>`;
   show('events'); msg('');
 }
 $('#create').onclick = async () => {
@@ -730,11 +782,13 @@ $('#deleteEvent').onclick = async () => {
 async function openEvent(eventId) {
   try {
     current = await orgApi('getEventAdmin', { eventId });
+    document.body.classList.toggle('read-only', current.canRun === false);   // admin looking at a chapter's tasting
     order = current.wines.map(w => w.id);
     const fresh = !order.length;
     const fromOrder = fresh && (current.orderedWines || []).filter(id => allWines.some(w => w.id === id));
     if (fromOrder && fromOrder.length) order = fromOrder.slice();
-    $('#evTitle').textContent = 'Tasting ' + String(current.date).slice(0, 10);
+    $('#evTitle').textContent = (isAdminView() ? current.chapterName + ' — ' : '') + 'Tasting ' + String(current.date).slice(0, 10);
+    const readOnly = current.canRun === false;
     renderStatus();
     $('#evPin').textContent = current.pin;
     const base = location.href.replace(/organizer\.html.*$/, 'score.html');
@@ -746,7 +800,9 @@ async function openEvent(eventId) {
     setNamesShown(!current.wines.length);   // projector-safe: names hidden once wines are saved
     renderWineChoices(); renderGrid(); $('#stats').innerHTML = '';
     if (current.wines.length) loadStats(true);
+    quiz = null; $('#quizOwnEditor').dataset.ready = ''; $('#quizList').innerHTML = '<p class="muted">Loading the quiz…</p>'; $('#quizLive').hidden = true; loadQuiz(true);
     show('event');
+    if (readOnly) return msg('');
     msg(fromOrder && fromOrder.length ? `Ticked the wines from your chapter's order (${fromOrder.join(', ')}). Check them, then press Save wines.`
       : fresh ? 'Start by ticking the wines you are pouring, then press Save wines.' : '');
   } catch (e) { msg(e.message, true); }
@@ -957,6 +1013,161 @@ $('#openPres').onclick = async () => {
   } catch (e) { if (win) win.close(); msg(e.message, true); }
 };
 
+// ---------- Theme quiz ----------
+// quiz = { questions: [{questionId, label, own, question, choices:[{letter,text}], answer, tally, national}], live, joined }
+let quiz = null, quizTimer = null;
+async function loadQuiz(quiet) {
+  if (!current) return;
+  try {
+    const id = current.eventId;
+    const d = await orgApi('getEventQuiz', { eventId: id }, { quiet });
+    if (!current || current.eventId !== id) return;
+    quiz = d; renderQuiz();
+  } catch (e) { if (!quiet) msg(e.message, true); }
+}
+function liveQuestion() { return quiz && quiz.live && quiz.questions.find(q => q.questionId === quiz.live.questionId); }
+function pctText(t) { return t && t.n ? `${t.correct} of ${t.n} correct (${t.pct}%)` : 'no answers'; }
+
+function renderQuiz() {
+  const qs = quiz.questions, live = quiz.live, lq = liveQuestion();
+  // Live question panel
+  $('#quizLive').hidden = !lq;
+  if (lq) {
+    const phones = live.mode === 'phones', shown = live.state === 'answer';
+    $('#quizLive').innerHTML = `<div class="quiz-now">${phones ? 'On phones' : 'Asking the room'}: <b>${esc(lq.label)}</b> ${esc(lq.question)}</div>
+      ${phones ? `<div class="muted">${lq.tally.n} of ${quiz.joined} taster(s) answered${shown ? '' : ' — updating every few seconds'}</div>` : ''}
+      ${shown ? quizBars(lq, phones) : ''}
+      <button class="secondary" data-qact="screen">Show on projector (full screen)</button>
+      ${shown ? '' : '<button data-qact="answer">Show answer</button>'}
+      <button class="secondary" data-qact="end">End question</button>`;
+  }
+  // All questions
+  $('#quizList').innerHTML = qs.length ? `<table class="quiz-table">${qs.map(q => `<tr${lq && lq.questionId === q.questionId ? ' class="is-live"' : ''}>
+      <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}</td>
+      <td style="text-align:left">${esc(q.question)}<div class="muted">${q.tally.n ? 'Chapter: ' + pctText(q.tally) : ''}${q.national ? ` · National: ${q.national.pct}% (${q.national.chapters} chapter${q.national.chapters === 1 ? '' : 's'})` : ''}</div></td>
+      <td class="quiz-btns"><button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="room">Ask the room</button>
+        <button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="phones">Send to phones</button></td></tr>`).join('')}</table>`
+    : '<p class="muted">No quiz questions yet. The NTP admin adds the season\'s quiz; you can add your own below.</p>';
+  // Own-questions editor: filled when the tasting opens and after saving, never mid-edit
+  if ($('#quizOwnEditor').dataset.ready !== '1') quizEditor($('#quizOwnEditor'), qs.filter(q => q.own));
+  // Projector view follows the live question
+  if (!$('#quizOverlay').hidden) lq ? renderQuizScreen() : ($('#quizOverlay').hidden = true);
+  // Poll quickly while phones are answering
+  clearInterval(quizTimer);
+  if (lq && live.mode === 'phones' && live.state === 'ask') quizTimer = setInterval(() => { if (!document.hidden && !$('#event').hidden) loadQuiz(true); }, 4000);
+}
+
+/** Answer bars: correct answer highlighted; counts only when phones answered. */
+function quizBars(q, withCounts) {
+  const t = q.tally, max = Math.max(1, ...Object.values(t.counts));
+  return `<div class="quiz-bars">${q.choices.map(c => {
+    const n = t.counts[c.letter] || 0, ok = c.letter === q.answer;
+    return `<div class="quiz-barrow${ok ? ' ok' : ''}"><span class="qb-letter">${c.letter}</span><span class="qb-text">${esc(c.text)}${ok ? ' ✓' : ''}</span>
+      ${withCounts ? `<span class="qb-bar"><span style="width:${Math.round(n / max * 100)}%"></span></span><span class="qb-n">${n}</span>` : ''}</div>`;
+  }).join('')}</div>${withCounts && t.n ? `<p class="muted">${pctText(t)}${q.national ? ` · National: ${q.national.pct}%` : ''}</p>` : ''}`;
+}
+
+function renderQuizScreen() {
+  const lq = liveQuestion(); if (!lq) return;
+  const phones = quiz.live.mode === 'phones', shown = quiz.live.state === 'answer';
+  $('#qoLabel').textContent = lq.label + (phones ? ' — answer on your phone' : '');
+  $('#qoQuestion').textContent = lq.question;
+  $('#qoChoices').innerHTML = shown ? quizBars(lq, phones)
+    : lq.choices.map(c => `<div class="quiz-choice"><b>${c.letter}</b> ${esc(c.text)}</div>`).join('');
+  $('#qoFoot').textContent = phones && !shown ? `${lq.tally.n} of ${quiz.joined} answered` : '';
+  $('#qoAnswer').hidden = shown;
+}
+
+async function quizSet(params, okText) {
+  try {
+    quiz = await orgApi('setQuizLive', Object.assign({ eventId: current.eventId }, params));
+    renderQuiz(); if (okText) msg(okText);
+  } catch (e) { msg(e.message, true); }
+}
+$('#quizList').addEventListener('click', e => {
+  const b = e.target.closest('[data-qask]'); if (!b) return;
+  const phones = b.dataset.mode === 'phones';
+  quizSet({ questionId: b.dataset.qask, mode: b.dataset.mode },
+    phones ? 'Question sent — phones show it within 15 seconds.' : 'Question is live. Show it on the projector.')
+    .then(() => { if (!phones) { $('#quizOverlay').hidden = false; renderQuizScreen(); } });
+});
+$('#quizLive').addEventListener('click', e => {
+  const a = e.target.closest('[data-qact]'); if (!a) return;
+  const lq = liveQuestion(); if (!lq) return;
+  if (a.dataset.qact === 'screen') { $('#quizOverlay').hidden = false; renderQuizScreen(); }
+  if (a.dataset.qact === 'answer') quizSet({ questionId: lq.questionId, mode: quiz.live.mode, state: 'answer' });
+  if (a.dataset.qact === 'end') { $('#quizOverlay').hidden = true; quizSet({ questionId: '' }, 'Question ended.'); }
+});
+$('#qoAnswer').onclick = () => { const lq = liveQuestion(); if (lq) quizSet({ questionId: lq.questionId, mode: quiz.live.mode, state: 'answer' }); };
+$('#qoClose').onclick = () => { $('#quizOverlay').hidden = true; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#quizOverlay').hidden = true; });
+$('#quizRefresh').onclick = () => loadQuiz(false);
+
+/** Question editor rows (used for the admin's national quiz and an organizer's own questions). */
+function quizEditor(box, questions) {
+  const row = q => `<div class="quiz-edit" data-qid="${esc(q.questionId || '')}">
+      <textarea class="qe-q" rows="2" placeholder="Question">${esc(q.question || '')}</textarea>
+      ${['A', 'B', 'C', 'D'].map((l, k) => { const c = (q.choices || [])[k] || {};
+        return `<label class="qe-choice"><input type="radio" value="${l}" ${q.answer === l ? 'checked' : ''} title="Correct answer">
+          <b>${l}</b> <input class="qe-c" data-letter="${l}" value="${esc(c.text || '')}" placeholder="${k < 2 ? 'Answer ' + l : 'Answer ' + l + ' (optional)'}"></label>`; }).join('')}
+      <button class="secondary small qe-up" title="Move up">↑</button><button class="secondary small qe-down" title="Move down">↓</button>
+      <button class="secondary small qe-del" title="Remove">✕</button>
+    </div>`;
+  box.innerHTML = questions.map(row).join('') || '<p class="muted qe-empty">No questions yet.</p>';
+  // One radio group per row
+  box.querySelectorAll('.quiz-edit').forEach((r, i) => { const n = `ans-${box.id}-${i}`; r.querySelectorAll('input[type=radio]').forEach(x => x.name = n); });
+  box.dataset.ready = '1';
+  box._row = row;
+}
+function quizEditorAdd(box) {
+  box.querySelector('.qe-empty')?.remove();
+  box.insertAdjacentHTML('beforeend', box._row({}));
+  const rows = box.querySelectorAll('.quiz-edit'), last = rows[rows.length - 1];
+  last.querySelectorAll('input[type=radio]').forEach(x => x.name = `ans-${box.id}-new${rows.length}${Date.now()}`);
+  last.querySelector('.qe-q').focus();
+}
+function quizEditorRead(box) {
+  return [...box.querySelectorAll('.quiz-edit')].map(r => ({
+    questionId: r.dataset.qid || undefined,
+    question: r.querySelector('.qe-q').value,
+    choices: [...r.querySelectorAll('.qe-c')].map(i => i.value),
+    answer: (r.querySelector('input[type=radio]:checked') || {}).value || '',
+  }));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.qe-up, .qe-down, .qe-del'); if (!b) return;
+  const r = b.closest('.quiz-edit');
+  if (b.classList.contains('qe-del')) r.remove();
+  else if (b.classList.contains('qe-up') && r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling);
+  else if (b.classList.contains('qe-down') && r.nextElementSibling) r.parentNode.insertBefore(r.nextElementSibling, r);
+});
+$('#quizOwnAdd').onclick = () => quizEditorAdd($('#quizOwnEditor'));
+$('#quizOwnSave').onclick = async () => {
+  try {
+    quiz = await orgApi('saveEventQuiz', { eventId: current.eventId, questions: quizEditorRead($('#quizOwnEditor')) });
+    $('#quizOwnEditor').dataset.ready = ''; renderQuiz();
+    msg(`Saved ${quiz.questions.filter(q => q.own).length} question(s) of your own.`);
+  } catch (e) { msg(e.message, true); }
+};
+
+// Admin: the season's national quiz
+$('#manageQuiz').onclick = async () => {
+  try {
+    const d = await orgApi('adminGetQuiz');
+    quizEditor($('#quizAdminEditor'), d.questions);
+    show('quizAdmin'); msg('');
+  } catch (e) { msg(e.message, true); }
+};
+$('#quizAdminAdd').onclick = () => quizEditorAdd($('#quizAdminEditor'));
+$('#quizAdminSave').onclick = async () => {
+  try {
+    const d = await orgApi('adminSaveQuiz', { questions: quizEditorRead($('#quizAdminEditor')) });
+    quizEditor($('#quizAdminEditor'), d.questions);
+    msg(`Quiz saved: ${d.saved} question(s). Chapters see them next time they open a tasting.`);
+  } catch (e) { msg(e.message, true); }
+};
+$('#quizAdminBack').onclick = loadEvents;
+
 // ---------- Offline kit ----------
 $('#kit').onclick = async () => {
   try {
@@ -1069,15 +1280,15 @@ async function loadStats(quiet) {
       : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
       : '<span class="muted">Hidden</span>';
     $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th class="hide-col">n</th><th>Avg</th><th>Medal (avg)</th><th class="hide-col">SD</th><th class="hide-col">Rank</th><th class="judge-col hide-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge medal</th><th class="judge-col hide-col">Wine Judge SD</th><th>National avg</th><th>National medal</th><th class="judge-col">Wine Judge national avg</th><th class="judge-col">Wine Judge national medal</th><th>Faults</th><th>Tasters</th></tr>
-      ${d.chapter.wines.map(w => `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${namesShown || all || shown.has(w.id) ? esc(w.name || '') : '<span class="muted">(name hidden)</span>'}</td><td class="hide-col">${w.n}</td>
-      <td>${num1(w.mean)}</td><td class="medal-cell">${medalBadge(w.medal, w.medalAvg)}</td><td class="hide-col">${num1(w.stdev)}</td><td class="hide-col">${w.rank ?? '–'}</td>
-      <td class="judge-col hide-col">${w.judge ? w.judge.n : 0}</td><td class="judge-col">${num1(w.judge && w.judge.mean)}</td>
-      <td class="judge-col medal-cell">${w.judge ? medalBadge(w.judge.medal, w.judge.medalAvg) : '–'}</td><td class="judge-col hide-col">${w.judge && w.judge.n ? num1(w.judge.stdev) : '–'}</td>
-      <td>${num1(nat[w.id] && nat[w.id].mean)}</td><td class="medal-cell">${nat[w.id] ? medalBadge(nat[w.id].medal, nat[w.id].medalAvg) : '–'}</td>
-      <td class="judge-col">${num1(nat[w.id] && nat[w.id].judgeMean)}</td>
-      <td class="judge-col medal-cell">${nat[w.id] ? medalBadge(nat[w.id].judgeMedal, nat[w.id].judgeMedalAvg) : '–'}</td>
-      <td class="${Object.keys(w.faults || {}).length ? 'fault' : ''}">${faultText(w.faults)}</td>
-      <td>${revealCell(w)}</td></tr>`).join('')}</table></div>
+      ${d.chapter.wines.map(w => { const hide = !(namesShown || all || shown.has(w.id)), h = v => hide ? '<span class="muted">·</span>' : v; return `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${hide ? '<span class="muted">(hidden)</span>' : esc(w.name || '')}</td><td class="hide-col">${h(w.n)}</td>
+      <td>${h(num1(w.mean))}</td><td class="medal-cell">${h(medalBadge(w.medal, w.medalAvg))}</td><td class="hide-col">${h(num1(w.stdev))}</td><td class="hide-col">${h(w.rank ?? '–')}</td>
+      <td class="judge-col hide-col">${h(w.judge ? w.judge.n : 0)}</td><td class="judge-col">${h(num1(w.judge && w.judge.mean))}</td>
+      <td class="judge-col medal-cell">${h(w.judge ? medalBadge(w.judge.medal, w.judge.medalAvg) : '–')}</td><td class="judge-col hide-col">${h(w.judge && w.judge.n ? num1(w.judge.stdev) : '–')}</td>
+      <td>${h(num1(nat[w.id] && nat[w.id].mean))}</td><td class="medal-cell">${h(nat[w.id] ? medalBadge(nat[w.id].medal, nat[w.id].medalAvg) : '–')}</td>
+      <td class="judge-col">${h(num1(nat[w.id] && nat[w.id].judgeMean))}</td>
+      <td class="judge-col medal-cell">${h(nat[w.id] ? medalBadge(nat[w.id].judgeMedal, nat[w.id].judgeMedalAvg) : '–')}</td>
+      <td class="${Object.keys(w.faults || {}).length ? 'fault' : ''}">${h(faultText(w.faults))}</td>
+      <td>${revealCell(w)}</td></tr>`; }).join('')}</table></div>
       <p class="muted">Medal = the range with the most scores (Gold 17–20, Silver 15–16.99, Bronze 13–14.99); the number is the average of only those scores. Avg and Medal are tasters only. Certified Wine Judges are in the shaded columns. Faults = how many people (judges included) marked the wine as not Sound. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
   } catch (e) { if (!quiet) msg(e.message, true); }
 }

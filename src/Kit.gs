@@ -67,7 +67,7 @@ function tagDeck_(write) {
  * Returned as base64 so the browser downloads it directly — nothing is shared from Drive.
  */
 function getKit(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const wines = eventWines_(ev.eventId);
   if (!wines.length) throw new AppError('Choose the wines first');
   const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId) || { name: ev.chapterId };
@@ -131,7 +131,7 @@ function buildChapterDeck_(wines, name, folder) {
  * rebuilt (old copy trashed) when it changes. deleteEvent trashes it too.
  */
 function openPresentation(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const wines = eventWines_(ev.eventId);
   if (!wines.length) throw new AppError('Save the wines first');
   if (!CONFIG.MASTER_DECK_ID) throw new AppError('The presentation is not ready yet (the master slide deck has not been set up). Please ask the NTP admin.');

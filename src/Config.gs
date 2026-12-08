@@ -72,7 +72,8 @@ const SHEETS = {
   Organizers:    ['email', 'chapterId', 'name', 'active', 'requestedAt', 'approvedAt', 'note'],
   Sessions:      ['token', 'email', 'expires'],
   Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId', 'shopifySku'],
-  Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines'],
+  Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines',
+                  'quizQuestionId', 'quizState', 'quizMode'],
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
   Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId', 'isJudge'],
@@ -81,6 +82,9 @@ const SHEETS = {
                   'medal', 'medalAvg', 'judgeMedal', 'judgeMedalAvg'],
   Orders:        ['orderId', 'orderName', 'orderedAt', 'email', 'customerName', 'chapterId', 'matchedBy',
                   'wines', 'otherItems', 'discountCodes', 'note', 'receivedAt'],
+  // Theme quiz (Quiz.gs). eventId empty = national question for the season; else that tasting's own extra.
+  QuizQuestions: ['questionId', 'eventId', 'position', 'question', 'choiceA', 'choiceB', 'choiceC', 'choiceD', 'answer'],
+  QuizAnswers:   ['eventId', 'questionId', 'tasterId', 'choice', 'timestamp'],
 };
 
 /** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */

@@ -46,7 +46,7 @@ Signed in, the header shows an orange **DEV** tag, or a red **PROD (this tab)** 
 ### 2. Reproduce it on DEV
 1. In VS Code, click **Go Live** (bottom right), then open http://127.0.0.1:5500/organizer.html.
 2. Check the version line says **DEV**.
-3. Sign in, open or create a tasting in your test chapter, and repeat what the chapter did.
+3. Sign in (admin or a test-chapter organizer), open or create a tasting in your **test chapter**, and repeat what the chapter did.
 4. If it doesn't happen on DEV, compare the two servers' `rev` values. PROD may be running older code (see step 6).
 
 ### 3. Find which kind of fix it is
@@ -64,14 +64,15 @@ If you use Claude Code, describe the bug and paste the error. It knows this proj
    - Server fix: the version line shows a new time and a `+` (not committed yet).
    - Page fix: just reload; the version line doesn't change.
 4. Repeat what caused the bug. It should be gone.
-5. Run the end-to-end test. It always uses DEV and checks the whole tasting flow (62 checks):
+5. Run the end-to-end test. It always uses DEV and checks the whole tasting flow (76 checks):
    ```
    node tools/e2e.mjs request <your email>
    node tools/e2e.mjs verify <your email> <6-digit code from the email>
    node tools/e2e.mjs run
    node tools/e2e.mjs signout
    ```
-   You must be an organizer of a test chapter on DEV. The test makes and deletes its own tasting.
+   You must be an organizer of a test chapter on DEV. The admin email works too, as long as its Organizers row is in a TEST chapter.
+   The test makes and deletes its own tasting.
    Every line should show ✓. Any ✗ or FAIL means the fix broke something else.
 
 ### 5. Commit

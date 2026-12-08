@@ -33,7 +33,7 @@ function submitScores(p, ctx) {
  * p.rows = [ { displayName: 'Bob', tasterId?: 'T..', isJudge?: true, scores: { NTPA: 16, ... }, conditions?: { NTPA: 'Corked' } }, ... ]
  */
 function enterScores(p, ctx) {
-  const ev = requireOwnEvent_(p.eventId, ctx);
+  const ev = requireRunEvent_(p.eventId, ctx);
   const tasters = findRows_('Tasters', t => t.eventId === ev.eventId);
   const newTasters = [], judgeChanges = [];
   const rows = (p.rows || []).map(r => {

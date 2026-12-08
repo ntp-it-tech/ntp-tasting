@@ -1,0 +1,186 @@
+/**
+ * Quiz.gs — theme quiz at the tasting.
+ *
+ * Questions: national ones (QuizQuestions.eventId empty; the admin enters them once a season on Manage quiz)
+ * plus a tasting's own extras (eventId = that tasting; the organizer adds them on the tasting page).
+ * Each question has 2–4 choices (A–D) and one correct letter.
+ *
+ * At the event the organizer runs one question at a time (Events.quizQuestionId / quizState / quizMode):
+ *   mode 'room'   — question on the projector, people answer aloud; phones just say "look at the screen"
+ *   mode 'phones' — question on every phone, tasters tap A–D (they can change until the answer is shown)
+ *   state 'ask' → 'answer' (correct answer + chapter tally shown) → ended (columns cleared)
+ * Only a chapter tally per question is kept (QuizAnswers); nobody is ranked.
+ */
+
+const QUIZ_LETTERS = ['A', 'B', 'C', 'D'];
+
+/** Questions as the page uses them. own = this tasting's extra (editable by its organizer). */
+function quizQuestion_(r) {
+  const choices = QUIZ_LETTERS.map(l => ({ letter: l, text: String(r['choice' + l] || '') })).filter(c => c.text);
+  return { questionId: r.questionId, own: !!r.eventId, question: String(r.question || ''), choices,
+           answer: String(r.answer || '').toUpperCase() };
+}
+
+/** National questions first (season order), then this tasting's own; labelled Q1, Q2, … */
+function quizFor_(eventId) {
+  const rows = readTable_('QuizQuestions');
+  const byPos = (a, b) => Number(a.position) - Number(b.position);
+  const list = rows.filter(r => !r.eventId).sort(byPos)
+    .concat(rows.filter(r => r.eventId === eventId).sort(byPos))
+    .map(quizQuestion_);
+  list.forEach((q, i) => q.label = 'Q' + (i + 1));
+  return list;
+}
+
+/** Validate and normalise questions coming from a page. Keeps known questionIds so answers stay linked. */
+function cleanQuiz_(list) {
+  return (list || []).map((q, i) => {
+    const question = cleanText_(q.question, 500);
+    const choices = QUIZ_LETTERS.map((l, k) => cleanText_((q.choices || [])[k], 200));
+    if (!question && choices.every(c => !c)) return null;                 // empty row: ignored
+    const n = `Question ${i + 1}`;
+    if (!question) throw new AppError(`${n}: type the question.`);
+    const filled = choices.filter(Boolean).length;
+    if (filled < 2) throw new AppError(`${n}: give at least two answers (A and B).`);
+    if (choices.findIndex(c => !c) !== -1 && choices.findIndex(c => !c) < filled)
+      throw new AppError(`${n}: fill the answers in order (A, B, then C, D) with no gaps.`);
+    const answer = String(q.answer || '').toUpperCase();
+    if (!QUIZ_LETTERS.slice(0, filled).includes(answer)) throw new AppError(`${n}: pick which answer is correct.`);
+    return { questionId: /^Q[\w-]+$/.test(q.questionId || '') ? q.questionId : 'Q' + randomToken_(10),
+             question, choiceA: choices[0], choiceB: choices[1], choiceC: choices[2], choiceD: choices[3], answer };
+  }).filter(Boolean);
+}
+
+/** Replace one set of questions (national: eventId '' — or one tasting's own), keeping order. */
+function saveQuizSet_(eventId, list) {
+  const clean = cleanQuiz_(list);
+  withLock_(() => {
+    deleteRows_('QuizQuestions', r => String(r.eventId || '') === eventId);
+    appendRows_('QuizQuestions', clean.map((q, i) => Object.assign({ eventId, position: i + 1 }, q)));
+  });
+  return clean.length;
+}
+
+// ---------- Admin: the season's national quiz ----------
+
+function adminGetQuiz(ctx) {
+  requireAdmin_(ctx);
+  return { questions: readTable_('QuizQuestions').filter(r => !r.eventId)
+    .sort((a, b) => Number(a.position) - Number(b.position)).map(quizQuestion_) };
+}
+
+function adminSaveQuiz(p, ctx) {
+  requireAdmin_(ctx);
+  const count = saveQuizSet_('', p.questions);
+  CacheService.getScriptCache().remove('quizNat');
+  return Object.assign({ saved: count }, adminGetQuiz(ctx));
+}
+
+// ---------- Organizer ----------
+
+/** Questions, live state and per-question tallies for the tasting page. */
+function getEventQuiz(p, ctx) {
+  const ev = requireOwnEvent_(p.eventId, ctx);
+  const questions = quizFor_(ev.eventId);
+  const answers = findRows_('QuizAnswers', a => a.eventId === ev.eventId);
+  const nat = quizNational_();
+  questions.forEach(q => {
+    q.tally = quizTally_(q, answers.filter(a => a.questionId === q.questionId));
+    if (!q.own && nat[q.questionId]) q.national = nat[q.questionId];
+  });
+  const joined = findRows_('Tasters', t => t.eventId === ev.eventId).length;
+  return { questions, live: quizLive_(ev), joined };
+}
+
+function saveEventQuiz(p, ctx) {
+  const ev = requireRunEvent_(p.eventId, ctx);
+  const count = saveQuizSet_(ev.eventId, p.questions);
+  return Object.assign({ saved: count }, getEventQuiz(p, ctx));
+}
+
+/**
+ * Run the quiz: p.questionId + p.mode ('room'|'phones') asks it; p.state = 'answer' shows the answer;
+ * p.questionId = '' ends it.
+ */
+function setQuizLive(p, ctx) {
+  const ev = requireRunEvent_(p.eventId, ctx);
+  let id = String(p.questionId || ''), state = '', mode = '';
+  if (id) {
+    if (!quizFor_(ev.eventId).some(q => q.questionId === id)) throw new AppError('That question is not in this tasting\'s quiz');
+    state = p.state === 'answer' ? 'answer' : 'ask';
+    mode = p.mode === 'room' ? 'room' : 'phones';
+  }
+  withLock_(() => {
+    updateCell_('Events', ev, 'quizQuestionId', id);
+    updateCell_('Events', ev, 'quizState', state);
+    updateCell_('Events', ev, 'quizMode', mode);
+  });
+  return getEventQuiz(p, ctx);
+}
+
+function quizLive_(ev) {
+  return ev.quizQuestionId ? { questionId: ev.quizQuestionId, state: ev.quizState || 'ask', mode: ev.quizMode || 'phones' } : null;
+}
+
+/** { n, counts: {A: 3, …}, correct, pct } for one question's answers. */
+function quizTally_(q, answers) {
+  const counts = Object.fromEntries(q.choices.map(c => [c.letter, 0]));
+  answers.forEach(a => { if (counts[a.choice] !== undefined) counts[a.choice]++; });
+  const n = answers.length, correct = counts[q.answer] || 0;
+  return { n, counts, correct, pct: n ? Math.round(correct / n * 100) : null };
+}
+
+/** National % correct per national question, all real chapters (test chapters left out). Cached 10 min. */
+function quizNational_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('quizNat');
+  if (hit) return JSON.parse(hit);
+  const nationalQs = readTable_('QuizQuestions').filter(r => !r.eventId).map(quizQuestion_);
+  const realEvents = new Set(readTable_('Events').filter(e => !isTestChapter_(e.chapterId)).map(e => e.eventId));
+  const answers = readTable_('QuizAnswers').filter(a => realEvents.has(a.eventId));
+  const out = {};
+  nationalQs.forEach(q => {
+    const mine = answers.filter(a => a.questionId === q.questionId);
+    if (!mine.length) return;
+    const t = quizTally_(q, mine);
+    out[q.questionId] = { n: t.n, pct: t.pct, chapters: new Set(mine.map(a => a.eventId)).size };
+  });
+  cache.put('quizNat', JSON.stringify(out), 600);
+  return out;
+}
+
+// ---------- Tasters (phones) ----------
+
+/** What a phone shows: nothing, "look at the screen", or the question (+ answer and tally once shown). */
+function getQuiz(p, ctx) {
+  const ev = ctx.taster.event;
+  const live = quizLive_(ev);
+  if (!live) return { live: null };
+  if (live.mode === 'room') return { live: { key: liveKey_(live), mode: 'room' } };
+  const q = quizFor_(ev.eventId).find(x => x.questionId === live.questionId);
+  if (!q) return { live: null };
+  const answers = findRows_('QuizAnswers', a => a.eventId === ev.eventId && a.questionId === q.questionId);
+  const mine = answers.find(a => a.tasterId === p.tasterId);
+  const out = { key: liveKey_(live), mode: 'phones', state: live.state, questionId: q.questionId, label: q.label,
+                question: q.question, choices: q.choices, mine: mine ? mine.choice : null, answered: answers.length };
+  if (live.state === 'answer') Object.assign(out, { answer: q.answer, tally: quizTally_(q, answers) });
+  return { live: out };
+}
+
+function liveKey_(live) { return [live.questionId, live.state, live.mode].join('|'); }
+
+function submitQuizAnswer(p, ctx) {
+  const ev = ctx.taster.event;
+  const live = quizLive_(ev);
+  if (!live || live.mode !== 'phones' || live.questionId !== p.questionId) throw new AppError('That question has finished');
+  if (live.state !== 'ask') throw new AppError('The answer has been shown — answers are closed');
+  if (!findOne_('Tasters', t => t.eventId === ev.eventId && t.tasterId === p.tasterId)) throw new AppError('Please re-join the tasting');
+  const q = quizFor_(ev.eventId).find(x => x.questionId === p.questionId);
+  const choice = String(p.choice || '').toUpperCase();
+  if (!q || !q.choices.some(c => c.letter === choice)) throw new AppError('Pick one of the answers');
+  withLock_(() => {
+    deleteRows_('QuizAnswers', a => a.eventId === ev.eventId && a.questionId === q.questionId && a.tasterId === p.tasterId);
+    appendRows_('QuizAnswers', [{ eventId: ev.eventId, questionId: q.questionId, tasterId: p.tasterId, choice, timestamp: new Date() }]);
+  });
+  return { saved: true, choice };
+}

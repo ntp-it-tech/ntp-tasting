@@ -107,7 +107,8 @@ function getResults(p, ctx) {
   const mineConditions = myRows.reduce((o, s) => (o[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0], o), {});
   const all = ev.status === CONFIG.STATUS.REVEALED;
   const revealed = all ? null : revealedIds_(ev);
-  const base = { status: ev.status, currentPosition: currentPos_(ev), mine, mineConditions, revealed: revealed || [] };
+  const base = { status: ev.status, currentPosition: currentPos_(ev), mine, mineConditions, revealed: revealed || [],
+                 quiz: ev.quizQuestionId ? liveKey_(quizLive_(ev)) : '' };   // phone then asks getQuiz
   if (!all && !revealed.length) return base;
 
   // Only revealed wines' names and stats leave the server.

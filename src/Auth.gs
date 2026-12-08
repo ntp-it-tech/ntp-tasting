@@ -51,7 +51,8 @@ function me(ctx) {
   const org = findOne_('Organizers', r => lower_(r.email) === lower_(o.email));
   const chapter = findOne_('Chapters', c => c.chapterId === o.chapterId);
   return { email: o.email, name: org ? org.name : '', chapterId: o.chapterId,
-           chapterName: chapter ? chapter.name : o.chapterId, isAdmin: o.isAdmin };
+           chapterName: chapter ? chapter.name : o.chapterId, isAdmin: o.isAdmin,
+           canCreate: !o.isAdmin || adminTesting_(ctx) };   // the admin creates tastings only in their own TEST chapter
 }
 
 function isAdminEmail_(email) {
@@ -87,6 +88,26 @@ function requireOwnEvent_(eventId, ctx) {
   if (!ev) throw new AppError('Event not found');
   if (ev.chapterId !== ctx.organizer.chapterId && !ctx.organizer.isAdmin) throw new AppError('Not your chapter');
   return ev;
+}
+
+/**
+ * Actions that RUN a tasting (wines, scoring, links, paper scores, quiz): the chapter's own organizers only.
+ * The NTP admin administers — they can look at any tasting and delete it, but not run one,
+ * except in their own TEST chapter (for trying things out and for tools/e2e.mjs).
+ */
+function requireRunEvent_(eventId, ctx) {
+  const ev = requireOwnEvent_(eventId, ctx);
+  if (!canRunEvent_(ev, ctx)) throw new AppError('The NTP admin can look at chapter tastings but not run them.');
+  return ev;
+}
+
+/** Admin's own test chapter: the admin runs tastings there like an organizer. */
+function adminTesting_(ctx) {
+  return !!ctx.organizer.isAdmin && isTestChapter_(ctx.organizer.chapterId);
+}
+
+function canRunEvent_(ev, ctx) {
+  return !ctx.organizer.isAdmin || (adminTesting_(ctx) && ev.chapterId === ctx.organizer.chapterId);
 }
 
 // ---------- Tasters ----------
