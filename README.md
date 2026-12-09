@@ -11,9 +11,9 @@ Chapter tastings without per-chapter spreadsheet copies:
 ```
 ntp-tasting/
 ├── src/            Apps Script code (the only place you edit backend code)
-├── dev/.clasp.json  → DEV Apps Script project   (rootDir ../src)
-├── prod/.clasp.json → PROD Apps Script project  (rootDir ../src)
-├── prod/.claspignore  keeps Tests.gs out of production
+├── .clasp-dev.json   → DEV Apps Script project   (clasp 3: clasp -P .clasp-dev.json …, rootDir src)
+├── .clasp-prod.json  → PROD Apps Script project  (clasp -P .clasp-prod.json -I .claspignore-prod …)
+├── .claspignore-prod   keeps Tests.gs out of production
 ├── docs/           GitHub Pages front end (index, organizer, score)
 └── .vscode/        tasks for clasp push / deploy
 ```
@@ -29,7 +29,7 @@ Same workflow as Banquet Seating: edit only in VS Code, push with clasp, never e
    In each wine slide's speaker notes add a line `WINE: W001` (matching the Wines sheet).
    Add `ALWAYS` to the notes of title/instruction slides that every kit should include.
 5. **Create two Apps Script projects** (script.google.com → New project): "NTP Tasting DEV" and "NTP Tasting PROD".
-   Copy each Script ID (Project Settings) into `dev/.clasp.json` and `prod/.clasp.json`.
+   Copy each Script ID (Project Settings) into `.clasp-dev.json` and `.clasp-prod.json`.
 6. **Push:** Terminal → Run Task → *clasp: push DEV*.
 7. **Script Properties** (Project Settings → Script Properties) in each project:
    `MASTER_SPREADSHEET_ID`, `MASTER_DECK_ID`, `ADMIN_EMAIL`.

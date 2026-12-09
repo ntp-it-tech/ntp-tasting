@@ -19,12 +19,12 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
   - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow
   - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
-- `dev/.clasp.json` and `prod/.clasp.json` both use `rootDir: ../src`. `prod/.claspignore` excludes Tests.gs.
+- clasp 3 (3.4.x). Project files in the top folder: `.clasp-dev.json` and `.clasp-prod.json` (both `rootDir: src`), picked with `-P`: `clasp -P .clasp-dev.json push`. PROD also needs `-I .claspignore-prod` (excludes Tests.gs). There is no plain `.clasp.json`, so a bare `clasp push` refuses — on purpose. The VS Code tasks and `npm run push:dev|push:prod` carry the right flags.
 - Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
 
 ## Accounts — important
 - Everything is owned by **ntp-it@americanwinesociety.net** (Google Workspace, managed). This replaced the old awsntp@gmail.com account.
-- clasp must be logged in as ntp-it: check with `clasp login --status` (clasp 2.4.x; there is no `show-authorized-user` command). Browser work on Apps Script / the sheet must be in the **ntp-it Chrome profile**.
+- clasp must be logged in as ntp-it: check with `clasp show-authorized-user` (or Run Task → **clasp: who am I signed in as**). Browser work on Apps Script / the sheet must be in the **ntp-it Chrome profile**.
 - Master sheet "NTP tasting Master" is owned by ntp-it.
 
 ## Script Properties (Project Settings → Script Properties), per project
@@ -57,13 +57,13 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/Organizers.gs`.
 
 ## Projects / IDs
-- DEV script ID: in `dev/.clasp.json` (not committed — kept out of the public repo)
+- DEV script ID: in `.clasp-dev.json` (committed; not secret — nobody can push without signing in as ntp-it)
 - DEV deployment ID: AKfycbyq_cbS695hSuWyvc0aeKQurlHelf87DObsax0WQuzsZ6gCGga51wKY-ZdY2dCH1Xk (public anyway: it is in the /exec URL in docs/js/config.js)
-- PROD script ID: in `prod/.clasp.json` (not committed). Project "NTP Tasting PROD", created Dec 2026.
+- PROD script ID: in `.clasp-prod.json` (committed). Project "NTP Tasting PROD", created Dec 2026.
 - PROD deployment ID: AKfycbxTDxg97unxF0gI3XsR9cDd5ln-L8MeiqdCOq5KGfkph6AIvGZ9_eu5H63utLbvAYMZlQ (in .vscode/tasks.json and, commented out, docs/js/config.js)
 - PROD has its OWN master sheet "NTP tasting Master (PROD)" (made once by `createProdMasterFromDev` in Season.gs from DEV's: Chapters, Organizers, Members, Wines copied; the rest empty). DEV keeps its sheet for testing. The two sheets are separate from then on — organizer approvals, chapters and wine edits made on DEV do not reach PROD.
 - PROD shares the master slide deck with DEV (same MASTER_DECK_ID; the kit only copies it).
-- Deploy PROD: Run Task → **Push + update PROD web app** (asks y/N). prod/.claspignore leaves Tests.gs out.
+- Deploy PROD: Run Task → **Push + update PROD web app** (asks y/N). `-I .claspignore-prod` leaves Tests.gs out.
 
 ## Going live (start of the 2027 season)
 1. In docs/js/config.js set `LIVE_SITE_USES_PROD = true`. Commit + push → the GitHub site talks to PROD. Pages opened from this Mac (Live Server, 127.0.0.1, LAN IPs, file://) always use DEV, so config.js is never edited for testing.
@@ -82,7 +82,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Test locally: VS Code Live Server ("Go Live") → http://127.0.0.1:5500/organizer.html
   (taster links built there start with 127.0.0.1 — only work on this Mac; for phones use the Mac's LAN IP or GitHub Pages)
 - After changing `src/`: Run Task → **Push + update DEV web app** (⇧⌘B). This pushes with --force and updates the existing deployment to a new version; /exec URL stays the same. Then hard-reload the page (⌘⇧R).
-- A plain `clasp push` alone does NOT change what the web app runs — the deployment is a frozen version.
+- A push alone does NOT change what the web app runs — the deployment is a frozen version; the task's `deploy -i <deploymentId>` moves it to the new code.
 - After changing `docs/`: commit and `git push`; GitHub Pages updates the live site in about a minute. Locally just reload.
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
@@ -154,7 +154,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Error retrieving access token: invalid_grant` | clasp login expired | `clasp logout` then `clasp login` (choose ntp-it) |
-| `No valid .../.clasp.json project file` | ran clasp in the top folder | `cd dev` (or use the VS Code tasks) |
+| `invalid_grant … reauth related error (invalid_rapt)` (every day or so) | Workspace **Google Cloud session control** makes ntp-it re-authenticate Cloud tools like clasp | `clasp logout` then `clasp login`; for good: admin.google.com → Security → Access and data control → Google Cloud session control → longer reauthentication interval (or never) |
+| `No valid .../.clasp.json project file` / project not found | ran clasp without `-P` | `clasp -P .clasp-dev.json …` (or `.clasp-prod.json -I .claspignore-prod`), or use the VS Code tasks |
 | "Manifest file has been updated. Push and overwrite?" | Google's copy of appsscript.json changed | answer **y** — local src is the master |
 | "You need access" page signed in as another account | browser default account ≠ owner | open in the ntp-it Chrome profile; check avatar inside the page |
 | `Exception: Invalid argument: id` at Db.gs | MASTER_SPREADSHEET_ID missing or wrong | add/fix the Script Property |

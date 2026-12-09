@@ -4,11 +4,12 @@
   "private": true,
   "description": "Chapter NTP tasting: organizer setup, phone scoring, offline kit, chapter + national stats",
   "scripts": {
-    "push:dev": "cd dev && clasp push",
-    "push:prod": "cd prod && clasp push",
-    "deploy:prod": "cd prod && clasp push && clasp deploy --description \"prod $(date +%Y-%m-%d)\"",
-    "logs:dev": "cd dev && clasp logs",
-    "open:dev": "cd dev && clasp open"
+    "push:dev": "tools/stamp-version.sh && clasp -P .clasp-dev.json push --force",
+    "push:prod": "tools/stamp-version.sh && clasp -P .clasp-prod.json -I .claspignore-prod push --force",
+    "logs:dev": "clasp -P .clasp-dev.json tail-logs",
+    "open:dev": "clasp -P .clasp-dev.json open-script",
+    "open:prod": "clasp -P .clasp-prod.json open-script",
+    "e2e": "node tools/e2e.mjs run"
   },
   "devDependencies": {
     "@types/google-apps-script": "^1.0.83"

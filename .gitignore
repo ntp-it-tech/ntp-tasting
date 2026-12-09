@@ -2,9 +2,7 @@ node_modules/
 .DS_Store
 # clasp login credentials — never commit
 .clasprc.json
-# Script IDs are not secret, but keep them out of a public repo anyway
-dev/.clasp.json
-prod/.clasp.json
+# clasp 3 project files (.clasp-dev.json, .clasp-prod.json) ARE committed: script IDs aren't secret
 # Manuals: served only to signed-in organizers (admin manual: admin only) via getManual — never public
 src/Manual*.html
 # e2e test session token

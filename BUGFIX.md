@@ -122,7 +122,7 @@ git push
 | Symptom | Fix |
 |---|---|
 | `invalid_grant` when pushing | clasp sign-in expired: `clasp logout`, then `clasp login`, and choose ntp-it |
-| Push worked but nothing changed | You ran a plain `clasp push`. Use the **Push + update** task, then hard-reload (⌘⇧R) |
+| Push worked but nothing changed | You pushed without deploying. Use the **Push + update** task, then hard-reload (⌘⇧R) |
 | Version line shows the old rev | Hard-reload. Check you're on the server you meant (DEV/PROD tag) |
 | Version line is red | Page and server disagree: check `docs/js/config.js` and the server's Script Property `ENVIRONMENT` |
 | "Manifest file has been updated. Push and overwrite?" | Answer `y`: this folder is the master copy |
