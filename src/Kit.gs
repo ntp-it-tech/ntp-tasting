@@ -182,9 +182,12 @@ function presentationFolder_() {
 function buildScoreSheetPdf_(chapterName, date, wines) {
   const h = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const perPage = wines.length <= 8 ? [wines] : [wines.slice(0, Math.ceil(wines.length / 2)), wines.slice(Math.ceil(wines.length / 2))];
-  const faults = CONFIG.CONDITIONS.map(c => c === 'Heat Damaged' ? 'Heat' : c);   // chart labels
+  // Letter codes tasters write in the red box (same conditions as CONFIG.CONDITIONS), two per row.
+  const faults = [['S', 'Sound'], ['O', 'Oxidized'], ['R', 'Reduced'], ['H', 'Heat'],
+                  ['C', 'Corked'], ['V', 'VA'], ['B', 'Brett'], ['Ot', 'Other']];
+  const fcell = f => f ? `<td><b>${f[0]}</b> - ${f[1]}</td>` : '<td></td>';
   const faultGrid = [];
-  for (let i = 0; i < faults.length; i += 2) faultGrid.push(`<tr><td>${h(faults[i])}</td><td>${h(faults[i + 1] || '')}</td></tr>`);
+  for (let i = 0; i < faults.length; i += 2) faultGrid.push(`<tr>${fcell(faults[i])}${fcell(faults[i + 1])}</tr>`);
 
   const header = `
     <table class="head"><tr>
@@ -195,9 +198,8 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
           <tr><td class="lbl">Name:</td><td class="line">&nbsp;</td><td class="lbl">Date:</td><td class="line">${h(date)}</td></tr>
           <tr><td class="lbl">Place:</td><td class="line">${h(chapterName)}</td><td class="lbl">Theme:</td><td class="line">${h(CONFIG.SCORE_SHEET_THEME)}</td></tr>
         </table>
-        <div class="see">See Reverse Side for Scoring Guidelines</div>
       </td>
-      <td class="faults"><div class="fh">Fault? Write it in the red box</div><table>${faultGrid.join('')}</table></td>
+      <td class="faults"><div class="fh">Fault? Write letter in the red box</div><table>${faultGrid.join('')}</table></td>
     </tr></table>`;
   const colHead = `<tr><th class="n"></th><th class="wine">Wine</th><th class="price">Price</th>
     <th>Appearance<br><br>3 Max</th><th>Aroma /<br>Bouquet<br>6 Max</th><th>Taste /<br>Texture<br>6 Max</th>
@@ -225,9 +227,8 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
       .fields { margin: 0 auto; font-family: 'Times New Roman', serif; font-size: 10pt; font-weight: bold; }
       .fields td.lbl { text-align: right; padding: 2px 4px 2px 14px; }
       .fields td.line { border-bottom: 1px solid #000; width: 2.1in; text-align: left; font-weight: normal; font-family: Calibri, Arial, sans-serif; padding: 2px 4px; }
-      .see { font-family: 'Times New Roman', serif; font-size: 9pt; margin-top: 5px; }
-      .head td.faults { width: 1.7in; border-right: none; padding: 3px 6px; font-size: 9pt; }
-      .faults .fh { font-weight: bold; font-size: 8pt; color: #C00000; margin-bottom: 2px; }
+      .head td.faults { width: 1.95in; border-right: none; padding: 3px 6px; font-size: 9pt; }
+      .faults .fh { font-weight: bold; font-size: 8pt; white-space: nowrap; color: #C00000; margin-bottom: 2px; }
       .faults table { width: 100%; }
       .faults table td { border: 1px solid #bbb; padding: 1px 4px; font-size: 9pt; }
       .grid { width: 100%; border: 1.5px solid #000; table-layout: fixed; }
