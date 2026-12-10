@@ -124,7 +124,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Wine condition (faults)
 - Each score carries a condition: Sound (default), Corked, Oxidized, VA, Reduced, Brett, Heat Damaged, Other — `CONFIG.CONDITIONS` in Config.gs and `WINE_CONDITIONS` in docs/js/api.js (keep in sync). Stored in `Scores.condition`; blank old rows read as Sound.
 - Phone: dropdown beside each score box. Organizer grid: small dropdown under each score, `tabindex=-1` so Tab still jumps score → score for fast paper entry. A condition is saved only together with a score.
-- Organizer results show a Faults column (counts of non-Sound, judges included); taster results show their own fault under their score. Faults don't change the stats. The paper score sheet asks tasters to write the fault next to the score.
+- Organizer results show a Faults column (counts of non-Sound, judges included); taster results show their own fault under their score. Faults don't change the stats. The paper score sheet has a small red box in each Total Score cell for the fault.
 
 ## Certified Wine Judges
 - Tasters tick "I am an AWS Certified Wine Judge" when joining (`Tasters.isJudge`); organizers can set it per row in the grid (Judge column).
@@ -134,6 +134,11 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Tasting page card **Presentation → ▶ Open presentation** (`openPresentation`, Kit.gs): makes the tasting's own Google Slides copy (its wines, its order — same slide rules as the kit), shared **anyone with the link can view**, and opens it in a new tab; the organizer clicks Slideshow. Organizers need no Google account.
 - Copies live in the Drive folder Script Property `PRESENTATION_FOLDER_ID` (created on first use: "NTP chapter presentations (DEV|PROD)"), named `<chapter> <date> presentation — <eventId> [NTPA-NTPC-…]`. Reused while the wine list is unchanged; a changed list builds a new copy and trashes the old. **Delete tasting** trashes it. Clear the folder at season end.
 - The offline kit (PDF presentation + score sheet) is unchanged, for chapters without internet.
+
+## Paper score sheet (offline kit)
+- `buildScoreSheetPdf_` (Kit.gs) = the AWS **Wine Evaluation Chart**, landscape, **one sheet per taster** (organizer prints a copy each). Name blank; Date = tasting date; Place = chapter name; Theme = `CONFIG.SCORE_SHEET_THEME` (Script Property `SCORE_SHEET_THEME`, default "NTP 2027" — change it each season). Wine column = the tasting's wines by ID, tasting order, numbered 1…n.
+- Up to 8 wines: one page, one row per wine. More than 8: two pages split evenly (12 → 6 + 6, 9 → 5 + 4), numbering continues. Each Total Score cell has a small red fault box; the header lists the faults (Sound, Corked, Oxidized, VA, Reduced, Brett, Heat, Other).
+- Logo: `src/AwsLogo.gs` (base64 JPEG, cut from AWSEvaluationChart8up.pdf). The reverse side (scoring guidelines) is not generated: page 2 of AWSEvaluationChart8up.pdf.
 - Projector safety: the tasting page's wine list is folded once wines are saved (Show wines / Hide wines); Results show "(hidden)" and no numbers for unrevealed wines while folded.
 
 ## Theme quiz

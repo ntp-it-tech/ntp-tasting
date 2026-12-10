@@ -225,8 +225,8 @@
 
     <div class="card run-only">
       <strong>Offline kit</strong> <span class="muted">(no internet at your event)</span><br>
-      <label for="kitTasters">Tasters expected <span class="muted">(rows on the score sheet; 2 spare rows are added)</span></label>
-      <input id="kitTasters" type="number" min="1" max="200" value="20" inputmode="numeric" style="max-width:8em">
+      <p class="hint">The score sheet is the AWS Wine Evaluation Chart with your chapter, the date and your wines filled in
+        (one page for up to 8 wines, two pages for more). Print one copy per taster.</p>
       <button id="kit">Download presentation + score sheet (PDF)</button>
     </div>
 
@@ -1172,7 +1172,7 @@ $('#quizAdminBack').onclick = loadEvents;
 $('#kit').onclick = async () => {
   try {
     msg('Building your kit — this can take up to a minute…');
-    const k = await orgApi('getKit', { eventId: current.eventId, tasters: Number($('#kitTasters').value) || 20 });
+    const k = await orgApi('getKit', { eventId: current.eventId });
     if (k.presentation) downloadBase64(k.presentation.filename, k.presentation.base64);
     downloadBase64(k.scoreSheet.filename, k.scoreSheet.base64);
     msg(k.note || 'Kit downloaded');

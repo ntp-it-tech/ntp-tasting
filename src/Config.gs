@@ -20,6 +20,8 @@ const CONFIG = {
   get MASTER_DECK_ID()        { return PROPS.getProperty('MASTER_DECK_ID'); },
   get ADMIN_EMAIL()           { return PROPS.getProperty('ADMIN_EMAIL'); },
   get ENVIRONMENT()           { return PROPS.getProperty('ENVIRONMENT'); },
+  // "Theme" on the printed Wine Evaluation Chart. Script Property SCORE_SHEET_THEME overrides (e.g. next season).
+  get SCORE_SHEET_THEME()     { return PROPS.getProperty('SCORE_SHEET_THEME') || 'NTP 2027'; },
   get ORGANIZER_PAGE_URL()    { return String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim(); },
   get HELP_CONTACT()          { return String(PROPS.getProperty('HELP_CONTACT') || '').trim(); },
 

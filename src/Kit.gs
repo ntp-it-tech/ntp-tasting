@@ -78,7 +78,7 @@ function getKit(p, ctx) {
                     base64: Utilities.base64Encode(buildPresentationPdf_(wines).getBytes()) } : null,
     note: CONFIG.MASTER_DECK_ID ? '' : 'The presentation is not ready yet (the master slide deck has not been set up), so only the score sheet was downloaded.',
     scoreSheet:   { filename: `${chapter.name} ${dateStr_(ev.date)} score sheet.pdf`,
-                    base64: Utilities.base64Encode(buildScoreSheetPdf_(chapter.name, dateStr_(ev.date), wines, p.tasters).getBytes()) },
+                    base64: Utilities.base64Encode(buildScoreSheetPdf_(chapter.name, dateStr_(ev.date), wines).getBytes()) },
   };
 }
 
@@ -173,27 +173,74 @@ function presentationFolder_() {
   return f;
 }
 
-/** Printable score sheet: Name, Judge ✓, one column per wine (tasting order). Rows = tasters expected + 2 spare. */
-function buildScoreSheetPdf_(chapterName, date, wines, tastersExpected) {
-  const rows = Math.min(Math.max(Math.round(Number(tastersExpected)) || 20, 1), 200) + 2;
-  const h = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const cols = wines.map(w => `<th>${h(w.id)}</th>`).join('');
-  const blankRow = `<tr><td class="name"></td><td class="judge"></td>${wines.map(() => '<td></td>').join('')}</tr>`;
-  const html = `
-    <html><head><style>
-      body{font-family:Arial,sans-serif;font-size:11pt}
-      h1{font-size:16pt;margin:0 0 4px} p{margin:0 0 10px}
-      table{border-collapse:collapse;width:100%} thead{display:table-header-group} tr{page-break-inside:avoid}
-      th,td{border:1px solid #444;height:28px;text-align:center}
-      td.name{width:28%;text-align:left} th.judge,td.judge{width:7%}
-    </style></head><body>
-      <h1>${h(chapterName)} — National Tasting</h1>
-      <p>${h(date)} &nbsp;·&nbsp; Score each wine ${CONFIG.SCORE_MIN}–${CONFIG.SCORE_MAX}.
-         If a wine is faulty, also write the fault next to your score: ${CONFIG.CONDITIONS.slice(1).join(', ')}.
-         <br>AWS Certified Wine Judges: put a ✓ in the Judge column.</p>
-      <table><thead><tr><th>Taster (first name or seat)</th><th class="judge">Judge ✓</th>${cols}</tr></thead>
-      <tbody>${Array(rows).fill(blankRow).join('')}</tbody></table>
-    </body></html>`;
+/**
+ * Printable score sheet = the AWS "Wine Evaluation Chart", one per taster (the organizer prints a copy for each).
+ * Place = chapter name, Theme = CONFIG.SCORE_SHEET_THEME, Date = tasting date; the Wine column lists the
+ * tasting's wines by ID in tasting order. Up to 8 wines: one page with one row per wine. More than 8: two pages,
+ * split evenly (12 wines → 6 + 6). Each Total Score cell has a small box for the wine's condition (fault).
+ */
+function buildScoreSheetPdf_(chapterName, date, wines) {
+  const h = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const perPage = wines.length <= 8 ? [wines] : [wines.slice(0, Math.ceil(wines.length / 2)), wines.slice(Math.ceil(wines.length / 2))];
+  const faults = CONFIG.CONDITIONS.map(c => c === 'Heat Damaged' ? 'Heat' : c);   // chart labels
+  const faultGrid = [];
+  for (let i = 0; i < faults.length; i += 2) faultGrid.push(`<tr><td>${h(faults[i])}</td><td>${h(faults[i + 1] || '')}</td></tr>`);
+
+  const header = `
+    <table class="head"><tr>
+      <td class="logo"><img src="data:image/jpeg;base64,${AWS_LOGO_JPEG_B64}" width="118" height="85"></td>
+      <td class="title">
+        <div class="t">Wine Evaluation Chart</div>
+        <table class="fields">
+          <tr><td class="lbl">Name:</td><td class="line">&nbsp;</td><td class="lbl">Date:</td><td class="line">${h(date)}</td></tr>
+          <tr><td class="lbl">Place:</td><td class="line">${h(chapterName)}</td><td class="lbl">Theme:</td><td class="line">${h(CONFIG.SCORE_SHEET_THEME)}</td></tr>
+        </table>
+        <div class="see">See Reverse Side for Scoring Guidelines</div>
+      </td>
+      <td class="faults"><div class="fh">Fault? Write it in the red box</div><table>${faultGrid.join('')}</table></td>
+    </tr></table>`;
+  const colHead = `<tr><th class="n"></th><th class="wine">Wine</th><th class="price">Price</th>
+    <th>Appearance<br><br>3 Max</th><th>Aroma /<br>Bouquet<br>6 Max</th><th>Taste /<br>Texture<br>6 Max</th>
+    <th>Aftertaste<br><br>3 Max</th><th>Overall<br>Impression<br>2 Max</th><th>Total<br>Score<br>20 Max</th></tr>`;
+  let n = 0;
+  // Rows share the page height: 8 rows fill it like the AWS chart; fewer rows get taller (max 1.1in).
+  const rowH = list => Math.min(1.1, 5.6 / Math.max(list.length, 1)).toFixed(2);
+  const pages = perPage.map((list, pi) => `
+    <div class="page"${pi ? ' style="page-break-before:always"' : ''}>${header}
+      <table class="grid">${colHead}${list.map(w => `<tr style="height:${rowH(list)}in">
+        <td class="n">${++n}</td><td class="wine">${h(w.id)}</td><td></td><td></td><td></td><td></td><td></td><td></td>
+        <td class="total"><span class="box"></span></td></tr>`).join('')}</table>
+      ${perPage.length > 1 ? `<div class="pg">Page ${pi + 1} of ${perPage.length}</div>` : ''}
+    </div>`).join('');
+
+  const html = `<html><head><style>
+      @page { size: letter landscape; margin: 0.4in; }
+      body { font-family: Calibri, Arial, sans-serif; margin: 0; }
+      table { border-collapse: collapse; }
+      .head { width: 100%; border: 1.5px solid #000; border-bottom: none; }
+      .head > tbody > tr > td, .head > tr > td { border-right: 1.5px solid #000; vertical-align: middle; }
+      .head td.logo { width: 1.55in; text-align: center; padding: 4px; }
+      .head td.title { text-align: center; padding: 4px 10px; }
+      .head .t { font-family: 'Times New Roman', serif; font-weight: bold; font-size: 20pt; margin-bottom: 4px; }
+      .fields { margin: 0 auto; font-family: 'Times New Roman', serif; font-size: 10pt; font-weight: bold; }
+      .fields td.lbl { text-align: right; padding: 2px 4px 2px 14px; }
+      .fields td.line { border-bottom: 1px solid #000; width: 2.1in; text-align: left; font-weight: normal; font-family: Calibri, Arial, sans-serif; padding: 2px 4px; }
+      .see { font-family: 'Times New Roman', serif; font-size: 9pt; margin-top: 5px; }
+      .head td.faults { width: 1.7in; border-right: none; padding: 3px 6px; font-size: 9pt; }
+      .faults .fh { font-weight: bold; font-size: 8pt; color: #C00000; margin-bottom: 2px; }
+      .faults table { width: 100%; }
+      .faults table td { border: 1px solid #bbb; padding: 1px 4px; font-size: 9pt; }
+      .grid { width: 100%; border: 1.5px solid #000; table-layout: fixed; }
+      .grid th, .grid td { border: 1.5px solid #000; }
+      .grid th { font-size: 11pt; font-weight: bold; height: 0.62in; text-align: center; vertical-align: middle; }
+      .grid td { vertical-align: top; }
+      .grid .n { width: 0.45in; } .grid td.n { vertical-align: middle; font-size: 11pt; padding-left: 6px; }
+      .grid .wine { width: 2.5in; } .grid td.wine { vertical-align: middle; font-weight: bold; font-size: 14pt; color: #601B38; padding-left: 10px; }
+      .grid .price { width: 0.6in; }
+      .grid td.total { text-align: right; vertical-align: bottom; padding: 0 6px 5px 0; }
+      .box { display: inline-block; width: 0.26in; height: 0.24in; border: 1.5px solid #C00000; margin-right: 4px; }
+      .pg { text-align: right; font-size: 8pt; color: #555; margin-top: 3px; }
+    </style></head><body>${pages}</body></html>`;
   return Utilities.newBlob(html, 'text/html', 'sheet.html').getAs(MimeType.PDF);
 }
 

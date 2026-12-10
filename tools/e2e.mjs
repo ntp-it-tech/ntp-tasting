@@ -225,7 +225,7 @@ try {
   check('ended: phones clear', (await Q('getQuiz', ann)).live === null && !(await Q('getResults', ann)).quiz);
 
   console.log('\n10. Offline kit and manual');
-  const k = await org('getKit', { eventId: ev.eventId, tasters: 30 });
+  const k = await org('getKit', { eventId: ev.eventId });
   check('score sheet PDF builds', Buffer.from(k.scoreSheet.base64, 'base64').subarray(0, 4).toString() === '%PDF');
   if (k.presentation) check('presentation PDF builds', Buffer.from(k.presentation.base64, 'base64').subarray(0, 4).toString() === '%PDF');
   else console.log('  – presentation: ' + k.note);
