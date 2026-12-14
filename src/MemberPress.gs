@@ -12,7 +12,7 @@
  *    within 10 minutes (same as ticking `active` in the sheet).
  *  - otherwise → pending request (active = FALSE) and ADMIN_EMAIL is told, as with the request form.
  * An email already in Organizers is never changed (an admin may have deactivated it on purpose).
- * Addresses containing "ntptest" never send email, so test registrations are quiet.
+ * Test addresses (ntptest+<anything>@example.com, as testMemberPressSignup uses) never send email.
  */
 
 /** Run once in the editor (per project: DEV and PROD get different secrets): creates or shows the secret. */
@@ -31,7 +31,7 @@ function memberpressSignup(p) {
   const chapterText = cleanText_(p.chapter, 100);
   const chapter = chapterFromSignup_(chapterText);
   const autoApprove = isTrue_(PROPS.getProperty('MEMBERPRESS_AUTO_APPROVE')) && !!chapter;
-  const quiet = email.indexOf('ntptest') >= 0;
+  const quiet = /^ntptest\+[^@]*@example\.com$/.test(email);   // test signups only (not e.g. awsntptesting@…)
 
   const result = withLock_(() => {
     if (findOne_('Organizers', o => lower_(o.email) === email)) return 'exists';

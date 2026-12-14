@@ -17,7 +17,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Auth.gs` organizer code sign-in + sessions; taster access (event token + PIN, or member token)
   - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
-  - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow
+  - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow; `MemberPress.gs` organizer signups from the WordPress site
   - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
 - clasp 3 (3.4.x). Project files in the top folder: `.clasp-dev.json` and `.clasp-prod.json` (both `rootDir: src`), picked with `-P`: `clasp -P .clasp-dev.json push`. PROD also needs `-I .claspignore-prod` (excludes Tests.gs). There is no plain `.clasp.json`, so a bare `clasp push` refuses — on purpose. The VS Code tasks and `npm run push:dev|push:prod` carry the right flags.
 - Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
@@ -35,6 +35,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns)
 - `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now ntp-it@AmericanWineSociety.net for testing; later the help desk https://ntp-it.on.spiceworks.com — just change the property
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
+- `MEMBERPRESS_SECRET` — shared secret in the WordPress snippet's request body (`makeMemberPressSecret`); without it MemberPress signups are refused. Exact name, no spaces (an old `MP_SECRET` is unused — delete it)
+- `MEMBERPRESS_AUTO_APPROVE` — optional, `TRUE` = MemberPress signups whose chapter is recognised start active (welcomed by `processApprovals` within 10 min); unset = every signup is a pending request
 - `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
 
 ## Admin
@@ -67,7 +69,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Going live (start of the 2027 season)
 1. In docs/js/config.js set `LIVE_SITE_USES_PROD = true`. Commit + push → the GitHub site talks to PROD. Pages opened from this Mac (Live Server, 127.0.0.1, LAN IPs, file://) always use DEV, so config.js is never edited for testing.
-2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET.
+2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET. Same for the WordPress MemberPress snippet: PROD /exec URL + PROD's MEMBERPRESS_SECRET (run `makeMemberPressSecret` in PROD).
 3. Re-check PROD's Wines, Chapters and Organizers (made from DEV on the day PROD was set up), run checkSetup in PROD.
 4. tools/e2e.mjs uses the FIRST /exec URL in config.js — keep `DEV_API` first so the test always hits DEV, never PROD's real data.
 
@@ -100,6 +102,16 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Orders tab: matched to a chapter by organizer email, else by chapter name in the order note (buyers are asked to write it; `chapterFromNote_`); unmatched ones are assigned by the admin under **Wine orders** (organizer page). Wines are recognised by SKU = NTPx or `Wines.shopifySku` (Manage wines column, comma list — the same wine can be several products), or NTPx in the title. Full-case products (East/West) = one of every wine: SKUs in Script Property `SHOPIFY_CASE_SKUS` (edited on Manage wines) or "Full case" in the title.
 - A new tasting with nothing saved yet pre-ticks the chapter's ordered wines (`getEventAdmin.orderedWines`).
 - Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
+
+## MemberPress organizer signups (WordPress)
+- The AWS WordPress site (MemberPress Basic, no Developer Tools) has a **WPCode PHP snippet** that listens for MemberPress's signup event and POSTs JSON to /exec: `{ action: 'memberpressSignup', secret, email, first, last, chapter }` (`chapter` = chapterId or chapter name from the signup form). Public action, checked by Script Property `MEMBERPRESS_SECRET` (create/show with `makeMemberPressSecret`; DEV and PROD get different values, and the snippet must carry the value for the server it points at). Wrong/missing secret → "Not allowed".
+- Each new signup becomes an **Organizers row** through the normal request/approval flow (`note` = "MemberPress signup — chapter: …"). Chapter matched by chapterId, else by name (`chapterFromSignup_` → `chapterFromNote_`).
+  - Chapter matched **and** `MEMBERPRESS_AUTO_APPROVE` = TRUE → `active` TRUE, `approvedAt` empty → `processApprovals` sends the welcome within 10 min.
+  - Otherwise → pending request (`active` FALSE) and ADMIN_EMAIL gets "Organizer registered on the website…"; approve in **Manage organizers** as usual (pick a chapter if none matched).
+- An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
+- Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address, e.g. awsntptesting@gmail.com, is handled normally.
+- Test on DEV: `testMemberPressSignup` in the editor (12 checks; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists`.
+- Code: `src/MemberPress.gs`.
 
 ## Manuals (not public)
 - Animated Organizer and Admin manuals live in `src/ManualOrganizer.html` and `src/ManualAdmin.html`. They are **git-ignored** (the repo is public) but `clasp push` uploads them, so they are served only by the API: `getManual` (`src/Manuals.gs`) returns the organizer manual to any signed-in organizer and the admin manual only to the admin (`requireAdmin_`).
