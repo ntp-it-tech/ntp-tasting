@@ -32,6 +32,9 @@ const ACTIONS = {
   // Shopify Flow → wine orders (checked by SHOPIFY_SECRET, see Shopify.gs)
   shopifyOrder:         { fn: p => shopifyOrder(p),                     auth: 'public' },
 
+  // WordPress MemberPress signup → Organizers (checked by MEMBERPRESS_SECRET, see MemberPress.gs)
+  memberpressSignup:    { fn: p => memberpressSignup(p),                auth: 'public' },
+
   // Organizer actions
   listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },
   listEvents:    { fn: (p, ctx) => listEvents(ctx),      auth: 'organizer' },
@@ -71,7 +74,10 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    const p = JSON.parse((e.postData && e.postData.contents) || '{}');
+    let p;
+    try { p = JSON.parse((e.postData && e.postData.contents) || '{}'); }
+    catch (_) { throw new AppError('Bad request'); }   // unreadable body: the caller's fault, not a server error
+    if (!p || typeof p !== 'object') throw new AppError('Bad request');
     const route = ACTIONS[p.action];
     if (!route) throw new AppError('Unknown action');
 

@@ -38,3 +38,59 @@ function testShopifyOrder() {
                  { sku: 'UPS', title: 'UPS Shipping', quantity: 1 } ] } });
   console.log(JSON.stringify(r));
 }
+
+/**
+ * DEV: MemberPress signup through doPost, as the WordPress snippet sends it. Uses ntptest addresses
+ * (no emails sent) and deletes its own Organizers rows. Run makeMemberPressSecret once first.
+ */
+function testMemberPressSignup() {
+  const secret = PROPS.getProperty('MEMBERPRESS_SECRET');
+  if (!secret) throw new Error('Run makeMemberPressSecret first.');
+  const post = body => JSON.parse(doPost({ postData: { contents: JSON.stringify(
+    Object.assign({ action: 'memberpressSignup' }, body)) } }).getContent());
+  const cleanup = () => withLock_(() => deleteRows_('Organizers', r => /^ntptest\+mp\d+@example\.com$/.test(lower_(r.email))));
+  const out = [];
+  const check = (label, cond, detail) => out.push((cond ? 'PASS  ' : 'FAIL  ') + label + '  ' + JSON.stringify(detail));
+  const auto = isTrue_(PROPS.getProperty('MEMBERPRESS_AUTO_APPROVE'));
+  const chap = listChapters()[0];   // any real chapter, to test name matching
+
+  cleanup();
+  try {
+    let r = post({ secret, email: 'NTPTest+mp1@example.com', first: 'Test', last: 'Organizer',
+                   chapter: chap ? chap.name : '' });
+    const row = findOne_('Organizers', o => lower_(o.email) === 'ntptest+mp1@example.com');
+    check('new signup stored', r.ok && row, r);
+    check('email lower-cased', row && row.email === 'ntptest+mp1@example.com', row && row.email);
+    if (chap) check('chapter matched by name', r.ok && r.data.chapterId === chap.chapterId, r.data);
+    check(auto && chap ? 'auto-approved (active TRUE)' : 'pending (active FALSE)',
+          row && row.active === !!(auto && chap), row && row.active);
+
+    r = post({ secret, email: 'ntptest+mp1@example.com', first: 'Changed', chapter: '' });
+    check('repeat signup leaves row alone', r.ok && r.data.result === 'exists', r);
+    check('still one row', findRows_('Organizers', o => lower_(o.email) === 'ntptest+mp1@example.com').length === 1, '');
+
+    r = post({ secret, email: 'ntptest+mp2@example.com', first: 'No', last: 'Chapter', chapter: 'Nowhere Zzzq' });
+    check('unknown chapter → pending, no chapterId', r.ok && r.data.result === 'pending' && !r.data.chapterId, r);
+
+    if (chap) {
+      r = post({ secret, email: 'ntptest+mp3@example.com', first: 'By', last: 'Id', chapter: chap.chapterId });
+      check('chapter matched by chapterId', r.ok && r.data.chapterId === chap.chapterId, r.data);
+    }
+
+    r = post({ secret: 'wrong', email: 'ntptest+mp4@example.com' });
+    check('wrong secret refused', !r.ok && r.error === 'Not allowed', r);
+    check('nothing stored for wrong secret', !findOne_('Organizers', o => lower_(o.email) === 'ntptest+mp4@example.com'), '');
+
+    r = post({ secret, email: 'not-an-email', first: 'Bad' });
+    check('bad email refused', !r.ok, r);
+
+    const bad = JSON.parse(doPost({ postData: { contents: 'not json' } }).getContent());
+    check('malformed body → Bad request', !bad.ok && bad.error === 'Bad request', bad);
+  } finally {
+    cleanup();
+  }
+  console.log('\n' + out.join('\n'));
+  const failed = out.filter(x => x.startsWith('FAIL')).length;
+  console.log(failed ? failed + ' check(s) FAILED' : 'All MemberPress checks passed');
+}
+
