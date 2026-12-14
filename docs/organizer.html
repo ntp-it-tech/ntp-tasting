@@ -121,6 +121,11 @@
 
   <!-- Events list -->
   <section id="events" data-view hidden>
+    <div class="card admin-tools" id="notAdmin" hidden>
+      <strong>This is an admin link</strong>
+      <p>You opened the NTP admin page, but you're signed in as <b id="notAdminWho"></b>, who isn't the NTP admin. Sign out, then sign in with the admin's email.</p>
+      <button id="notAdminSwitch">Sign out and sign in as admin</button>
+    </div>
     <div class="card admin-tools" id="adminTools" hidden>
       <strong>NTP admin</strong>
       <p class="muted">National settings for every chapter. Chapter organizers don't see these.</p>
@@ -312,7 +317,8 @@ $('#verify').onclick = async () => {
   try { Session.set(await api('verifyCode', { email: $('#email').value, code: $('#code').value })); start(); }
   catch (e) { msg(e.message, true); }
 };
-$('#signout').onclick = async () => { try { await orgApi('signOut'); } catch {} Session.clear(); document.body.classList.remove('admin-view', 'read-only'); $('#who').textContent = 'Organizer'; document.title = 'Organizer — National Tasting';
+$('#notAdminSwitch').onclick = () => $('#signout').click();   // keeps #admin, so signing in as the admin opens Manage organizers
+$('#signout').onclick = async () => { $('#notAdmin').hidden = true; try { await orgApi('signOut'); } catch {} Session.clear(); document.body.classList.remove('admin-view', 'read-only'); $('#who').textContent = 'Organizer'; document.title = 'Organizer — National Tasting';
   $('#sendCode').hidden = false; $('#codeBox').hidden = true; $('#code').value = ''; show('signin'); };
 
 async function start() {
@@ -325,15 +331,27 @@ async function start() {
     $('#who').textContent = me.isAdmin ? `NTP Admin — ${me.name || me.email}` : `${me.chapterName} — ${me.name || me.email}`;
     document.title = (me.isAdmin ? 'Admin' : 'Organizer') + ' — National Tasting';
     $('#adminTools').hidden = !me.isAdmin;
-    document.body.classList.toggle('admin-view', !!me.isAdmin);   // admin: looks at chapter tastings, runs only their own TEST chapter's
+    document.body.classList.toggle('admin-view', !!me.isAdmin);   // admin: looks at every chapter's tastings, never runs them
     $('#createBox').hidden = me.canCreate === false;
     $('#eventsTitle').textContent = me.isAdmin ? 'All chapters\' tastings' : 'Your tastings';
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
+    // An #admin link (e.g. from an "Organizer request" email) opened while signed in as someone else: say so, don't silently ignore it.
+    $('#notAdmin').hidden = me.isAdmin || location.hash !== '#admin';
+    $('#notAdminWho').textContent = me.email;
     if (me.isAdmin) orgApi('adminListOrders', {}, { quiet: true }).then(d => { ordersData = d; renderOrders(); }).catch(() => {});
   }
   catch (e) { Session.clear(); show('signin'); msg(e.message, true); }
 }
+
+// #admin typed onto an already-open page (no reload happens for a hash change): react the same way start() does.
+window.addEventListener('hashchange', () => {
+  const s = Session.get();
+  if (!s || !s.email) return;
+  if (location.hash !== '#admin') { $('#notAdmin').hidden = true; return; }
+  if (s.isAdmin) return openAdmin();
+  $('#notAdminWho').textContent = s.email; $('#notAdmin').hidden = false; show('events');
+});
 
 // ---------- Version line on the sign-in page: which back end (DEV/PROD) and which code revision ----------
 async function showVersion() {
@@ -740,7 +758,7 @@ const isAdminView = () => document.body.classList.contains('admin-view');
 async function loadEvents() {
   const list = await orgApi('listEvents');
   $('#eventList').innerHTML = list.length ? list.map(e =>
-    `<div class="card row"><span>${String(e.date).slice(0, 10)}${e.chapterName ? ' · <b>' + esc(e.chapterName) + '</b>' + (e.mine ? ' <span class="muted">(your test chapter)</span>' : e.isTest ? ' <span class="muted">(test)</span>' : '') : ''} · ${e.status}</span>
+    `<div class="card row"><span>${String(e.date).slice(0, 10)}${e.chapterName ? ' · <b>' + esc(e.chapterName) + '</b>' + (e.isTest ? ' <span class="muted">(test)</span>' : '') : ''} · ${e.status}</span>
      <button class="secondary" onclick="openEvent('${e.eventId}')">Open</button></div>`).join('')
     : `<p class="muted">${isAdminView() ? 'No chapter has a tasting yet.' : 'No tastings yet.'}</p>`;
   show('events'); msg('');

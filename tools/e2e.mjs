@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // End-to-end test of the NTP tasting flow against the DEV /exec API.
-// Run from the repo folder (needs Node 18+), signed up as an active organizer — best the admin in a test chapter:
+// Run from the repo folder (needs Node 18+), signed in as an active organizer of a TEST chapter (never the admin — the admin can't create tastings):
 //   node tools/e2e.mjs request <email>        → emails a sign-in code
 //   node tools/e2e.mjs verify <email> <code>  → saves a session in tools/session.json (git-ignored)
 //   node tools/e2e.mjs run                    → full flow (~3 min); deletes its test tasting at the end
@@ -76,9 +76,8 @@ try {
   check('ping', (await call('ping')).ok === true);
   const me = await org('me');
   if (me.canCreate === false) {
-    console.log('\nThis admin\'s Organizers row is in a real chapter (' + me.chapterName + '), and the admin may run tastings only in\n' +
-                'their own TEST chapter. Give the admin\'s row a TEST chapter (Manage organizers → Change chapter →\n' +
-                '"New private test chapter"), or sign in with a test-chapter organizer\'s email.');
+    console.log('\nThis is the NTP admin, who manages but never runs tastings. Run the test as a test-chapter\n' +
+                'organizer instead: request + verify with that organizer\'s email (not the admin\'s).');
     process.exit(1);
   }
   check('me returns organizer', !!me.email, JSON.stringify(me.chapterName));
