@@ -1,10 +1,12 @@
 /**
- * Organizers.gs — organizer access requests (public form) and admin management.
+ * Organizers.gs — organizers and their admin management.
  *
  * Flow:
- *  1. Someone fills in "Request organizer access" on the organizer page.
- *     → a row in Organizers with active = FALSE, and ADMIN_EMAIL gets an email.
- *  2. The admin approves it, either
+ *  1. New organizers register on the WordPress site (Organizer Registration, Script Property ORGANIZER_SIGNUP_URL).
+ *     Approving them there sends them here (memberpressSignup, MemberPress.gs): active at once if their chapter
+ *     matched and MEMBERPRESS_AUTO_APPROVE is TRUE, otherwise a pending row (active = FALSE) + email to ADMIN_EMAIL.
+ *     The admin can also add someone directly (Manage organizers → Add an organizer).
+ *  2. A pending row is approved either
  *     - in the app (Manage organizers): the organizer is emailed straight away, or
  *     - by ticking `active` in the sheet: the processApprovals trigger emails them within 10 minutes.
  *
@@ -13,55 +15,14 @@
  *               active not TRUE, approvedAt set      → deactivated
  */
 
-// ---------- Public ----------
+// ---------- Chapters ----------
 
-/** Active real chapters for the request form's dropdown (test chapters are private, so hidden). */
+/** Active real chapters (test chapters are private, so left out). Used to match signups' typed chapter names. */
 function listChapters() {
   return readTable_('Chapters')
     .filter(c => isTrue_(c.active) && !isTestChapter_(c.chapterId))
     .map(c => ({ chapterId: String(c.chapterId), name: String(c.name) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function requestAccess(p) {
-  const email = cleanEmail_(p.email);
-  const name = cleanText_(p.name, 60);
-  const note = cleanText_(p.note, 300);
-  const chapterId = String(p.chapterId || '').trim();
-  if (!name) throw new AppError('Enter your name');
-  if (!chapterId && !note) throw new AppError('Pick your chapter, or type its name in the box if it isn\'t listed');
-  const wantsTest = chapterId === CONFIG.NEW_TEST_CHAPTER;
-  const chapter = wantsTest ? { chapterId, name: 'new private test chapter' }
-                : chapterId ? listChapters().find(c => c.chapterId === chapterId) : null;
-  if (chapterId && !chapter) throw new AppError('Unknown chapter');
-
-  rateLimit_('ra:' + email, 3);
-  rateLimit_('ra:all', CONFIG.MAX_ACCESS_REQUESTS_PER_HOUR);
-
-  const result = withLock_(() => {
-    const existing = findOne_('Organizers', o => lower_(o.email) === email);
-    if (existing) return existing.active === true ? 'active' : 'exists';
-    appendRows_('Organizers', [{ email, chapterId, name, active: false,
-                                 requestedAt: new Date(), approvedAt: '', note }]);
-    return 'added';
-  });
-
-  if (result === 'added') {
-    const admin = CONFIG.ADMIN_EMAIL;
-    if (admin) sendMail_(admin, `Organizer request: ${name} (${chapter ? chapter.name : 'chapter not listed'})`,
-      `${name} <${email}> asked to be an organizer.\n\n` +
-      `Chapter: ${chapter ? chapter.name + ' (' + chapter.chapterId + ')' : 'not listed'}\n` +
-      (note ? `Note: ${note}\n` : '') +
-      '\nTo approve: ' + (CONFIG.ORGANIZER_PAGE_URL
-        ? `sign in at ${CONFIG.ORGANIZER_PAGE_URL}#admin → Manage organizers.`
-        : 'open Manage organizers on the organizer page.') +
-      '\nOr tick "active" on their row in the Organizers tab of the master sheet (they are emailed within 10 minutes).');
-  } else if (result === 'active') {
-    // Tell the address owner, not the requester (same reply either way, so we don't reveal who is registered).
-    sendMail_(email, 'You already have NTP organizer access',
-      'Someone (probably you) asked for organizer access for this email, but you already have it.\n\n' + signInHelp_());
-  }
-  return { received: true };
 }
 
 // ---------- Admin ----------
@@ -193,7 +154,9 @@ function sendWelcome_(email, name, chapterName) {
 
 function notApprovedText_() {
   const help = CONFIG.HELP_CONTACT;   // Script Property: email or help-desk web address
-  return help ? `Not approved. Please register or contact admin at ${help}` : 'Not approved. Please register or contact the NTP admin.';
+  const signup = CONFIG.ORGANIZER_SIGNUP_URL;
+  return 'Not approved. Please register' + (signup ? ` at ${signup}` : '') +
+    (help ? ` or contact admin at ${help}` : ' or contact the NTP admin.');
 }
 
 function signInHelp_() {

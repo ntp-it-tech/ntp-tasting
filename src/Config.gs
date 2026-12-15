@@ -10,6 +10,8 @@
  *     ORGANIZER_PAGE_URL      full URL of organizer.html, used as the link in emails (optional)
  *     HELP_CONTACT            where people get help: an email address or a web address (help desk). Shown as the
  *                             "Need help?" link on the sign-in page and in the "Not approved" email (optional)
+ *     ORGANIZER_SIGNUP_URL    the WordPress Organizer Registration page (MemberPress). New organizers register there;
+ *                             the sign-in page links to it and "Not approved" emails name it (optional)
  * This keeps IDs out of the public GitHub repo.
  */
 
@@ -24,6 +26,7 @@ const CONFIG = {
   get SCORE_SHEET_THEME()     { return PROPS.getProperty('SCORE_SHEET_THEME') || 'NTP 2027'; },
   get ORGANIZER_PAGE_URL()    { return String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim(); },
   get HELP_CONTACT()          { return String(PROPS.getProperty('HELP_CONTACT') || '').trim(); },
+  get ORGANIZER_SIGNUP_URL()  { return String(PROPS.getProperty('ORGANIZER_SIGNUP_URL') || '').trim(); },
 
   // Scoring scale (AWS 20-point scale by default — change if needed)
   SCORE_MIN: 0,
@@ -49,12 +52,11 @@ const CONFIG = {
   MAX_CODE_REQUESTS_PER_HOUR: 5,
   EMAIL_SUBJECT_PREFIX: '[NTP-IT] ',
 
-  // Test chapters: chapterIds starting with TEST_PREFIX are private sandboxes, hidden from the request form.
-  // NEW_TEST_CHAPTER is the request/approve value meaning "create a private test chapter for this person".
+  // Test chapters: chapterIds starting with TEST_PREFIX are private sandboxes, never matched from a signup.
+  // NEW_TEST_CHAPTER is the admin dropdown value meaning "create a private test chapter for this person".
   TEST_PREFIX: 'TEST',
   NEW_TEST_CHAPTER: '__NEW_TEST__',
   NEW_CHAPTER: '__NEW_CHAPTER__',   // admin dropdown value: create a real chapter from the typed name
-  MAX_ACCESS_REQUESTS_PER_HOUR: 30, // organizer access requests, all emails together
 
   // Caching
   CHAPTER_STATS_CACHE_SECONDS: 30,

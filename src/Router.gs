@@ -10,7 +10,7 @@
 const ACTIONS = {
   ping:          { fn: () => ({ ok: true, time: new Date().toISOString(), env: CONFIG.ENVIRONMENT || '',
                                  build: typeof BUILD_INFO !== 'undefined' ? BUILD_INFO : null,
-                                 help: CONFIG.HELP_CONTACT }), auth: 'public' },
+                                 help: CONFIG.HELP_CONTACT, signup: CONFIG.ORGANIZER_SIGNUP_URL }), auth: 'public' },
 
   // Organizer sign-in
   requestCode:   { fn: p => requestCode(p),   auth: 'public' },
@@ -18,9 +18,7 @@ const ACTIONS = {
   signOut:       { fn: (p, ctx) => signOut(ctx), auth: 'organizer' },
   me:            { fn: (p, ctx) => me(ctx),      auth: 'organizer' },
 
-  // Organizer access requests (public) and admin management
-  listChapters:         { fn: () => listChapters(),                   auth: 'public' },
-  requestAccess:        { fn: p => requestAccess(p),                  auth: 'public' },
+  // Organizer management (admin). New organizers register on the WordPress site (memberpressSignup below).
   adminListOrganizers:  { fn: (p, ctx) => adminListOrganizers(ctx),   auth: 'organizer' },
   adminSaveOrganizer:   { fn: (p, ctx) => adminSaveOrganizer(p, ctx), auth: 'organizer' },
   adminDeleteOrganizer: { fn: (p, ctx) => adminDeleteOrganizer(p, ctx), auth: 'organizer' },

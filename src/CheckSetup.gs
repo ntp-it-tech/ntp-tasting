@@ -60,6 +60,11 @@ function checkSetup() {
   else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(help) && !/^https:\/\/\S+$/.test(help))
     warn('HELP_CONTACT should be an email address or a web address starting https:// (it is "' + help + '").');
   else ok('HELP_CONTACT = ' + help + ' (sign-in page "Need help?" link and "Not approved" emails)');
+  const signup = String(props.ORGANIZER_SIGNUP_URL || '').trim();
+  if (!signup) warn('ORGANIZER_SIGNUP_URL not set. The sign-in page has no "Register" link for new organizers. ' +
+    'Set it to the WordPress Organizer Registration page.');
+  else if (!/^https:\/\/\S+$/.test(signup)) warn('ORGANIZER_SIGNUP_URL should be a web address starting https:// (it is "' + signup + '").');
+  else ok('ORGANIZER_SIGNUP_URL = ' + signup + ' (sign-in page "Register" link)');
 
   // ---------- Master spreadsheet ----------
   let ss = null;

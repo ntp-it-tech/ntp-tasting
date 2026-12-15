@@ -36,7 +36,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now ntp-it@AmericanWineSociety.net for testing; later the help desk https://ntp-it.on.spiceworks.com — just change the property
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
 - `MEMBERPRESS_SECRET` — shared secret in the WordPress snippet's request body (`makeMemberPressSecret`); without it MemberPress signups are refused. Exact name, no spaces (an old `MP_SECRET` is unused — delete it)
-- `MEMBERPRESS_AUTO_APPROVE` — optional, `TRUE` = MemberPress signups whose chapter is recognised start active (welcomed by `processApprovals` within 10 min); unset = every signup is a pending request
+- `MEMBERPRESS_AUTO_APPROVE` — `TRUE` (set on DEV) = organizers approved on WordPress whose chapter is recognised start active (welcomed by `processApprovals` within 10 min); unset = every one is a pending request in Manage organizers
+- `ORGANIZER_SIGNUP_URL` — the WordPress Organizer Registration page; the sign-in page shows "New organizer? Register on the AWS website" (comes with `ping`; no link if unset, checkSetup warns) and "Not approved" emails name it
 - `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
 
 ## Admin
@@ -49,13 +50,14 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Handing over: change `ADMIN_EMAIL` to the new person's address, make sure they have an active Organizers row, and have them sign out and in again. Set `ADMIN_EMAIL` separately in the PROD project.
 
 ## Organizer registration
-- Anyone can click **Request organizer access** on the sign-in page → Organizers row with `active` FALSE, email to ADMIN_EMAIL.
-- Admin (signed in as ADMIN_EMAIL; must also have an active Organizers row) approves in **Manage organizers** on the organizer page (`organizer.html#admin`) → organizer emailed at once. If that link is opened while signed in as a different organizer, the page shows "This is an admin link" with a **Sign out and sign in as admin** button (keeps `#admin`, so signing in as the admin lands on Manage organizers). Or tick `active` in the sheet → `processApprovals` trigger emails them within 10 min.
-- Admin screen also: add organizer directly, change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register or contact admin at <HELP_CONTACT>").
+- New organizers register **only on the AWS WordPress site** (Organizer Registration, MemberPress) — see the MemberPress section. The app's own request form and the public `requestAccess`/`listChapters` actions were removed (Dec 2026) so nobody gets the app without the WordPress organizer pages. The sign-in page links to ORGANIZER_SIGNUP_URL.
+- A pending row (chapter not matched, or auto-approve off): admin (signed in as ADMIN_EMAIL; must also have an active Organizers row) approves in **Manage organizers** on the organizer page (`organizer.html#admin`) → organizer emailed at once. If that link is opened while signed in as a different organizer, the page shows "This is an admin link" with a **Sign out and sign in as admin** button (keeps `#admin`, so signing in as the admin lands on Manage organizers). Or tick `active` in the sheet → `processApprovals` trigger emails them within 10 min.
+- Admin screen also: **Add an organizer manually** (folded box — for test accounts like awsntptesting, a new admin, or when the website signup is down), change chapter, deactivate/reactivate (signs them out), remove, reject request (emails "Not approved. Please register at <ORGANIZER_SIGNUP_URL> or contact admin at <HELP_CONTACT>").
 - All app emails go through `sendMail_` and carry the `[NTP-IT]` subject prefix (CONFIG.EMAIL_SUBJECT_PREFIX).
 - Row state: active TRUE = can sign in; not active + no `approvedAt` = pending; not active + `approvedAt` = deactivated.
 - Tastings are scoped by chapter: organizers see only their own chapter's tastings (organizers of the same chapter share them).
-- Private test chapters: chapterIds starting `TEST` are hidden from the request form. "Just trying it out" on the form, or "New private test chapter" in any admin dropdown, creates `TEST-XXXXXX` ("Test – <name>") for that one person on approval. Changing someone's chapter signs them out so it takes effect at once.
+- Chapter names in the Chapters tab are **name + state** ("Hudson MA"), the format organizers are told to type on the website, so signups match.
+- Private test chapters: chapterIds starting `TEST` are never matched from a signup. "New private test chapter" in any admin dropdown creates `TEST-XXXXXX` ("Test – <name>") for that one person on approval. Changing someone's chapter signs them out so it takes effect at once.
 - Code: `src/Organizers.gs`.
 
 ## Projects / IDs
@@ -69,7 +71,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Going live (start of the 2027 season)
 1. In docs/js/config.js set `LIVE_SITE_USES_PROD = true`. Commit + push → the GitHub site talks to PROD. Pages opened from this Mac (Live Server, 127.0.0.1, LAN IPs, file://) always use DEV, so config.js is never edited for testing.
-2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET. Same for the WordPress MemberPress snippet: PROD /exec URL + PROD's MEMBERPRESS_SECRET (run `makeMemberPressSecret` in PROD).
+2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET. Same for the WordPress MemberPress snippet: PROD /exec URL + PROD's MEMBERPRESS_SECRET (run `makeMemberPressSecret` in PROD). Also set PROD's `MEMBERPRESS_AUTO_APPROVE` = TRUE and `ORGANIZER_SIGNUP_URL`, and name PROD's chapters "Name ST" (e.g. Hudson MA).
 3. Re-check PROD's Wines, Chapters and Organizers (made from DEV on the day PROD was set up), run checkSetup in PROD.
 4. tools/e2e.mjs uses the FIRST /exec URL in config.js — keep `DEV_API` first so the test always hits DEV, never PROD's real data.
 
@@ -104,12 +106,28 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
 
 ## MemberPress organizer signups (WordPress)
-- The AWS WordPress site (MemberPress Basic, no Developer Tools) has a **WPCode PHP snippet** that listens for MemberPress's signup event and POSTs JSON to /exec: `{ action: 'memberpressSignup', secret, email, first, last, chapter }` (`chapter` = chapterId or chapter name from the signup form). Public action, checked by Script Property `MEMBERPRESS_SECRET` (create/show with `makeMemberPressSecret`; DEV and PROD get different values, and the snippet must carry the value for the server it points at). Wrong/missing secret → "Not allowed".
-- Each new signup becomes an **Organizers row** through the normal request/approval flow (`note` = "MemberPress signup — chapter: …"). Chapter matched by chapterId, else by name (`chapterFromSignup_` → `chapterFromNote_`).
+- One approval: the admin approves a new organizer once, in WordPress (**New User Approve** plugin). That gives them the organizer-only WordPress pages and, via a snippet, the app.
+- Signup form: WordPress Organizer Registration page (MemberPress Basic; the site's MemberPress is used only for organizer signups). Custom field **Chapter (name and state, e.g. Hudson MA)**, Text, required, slug **`mepr_chapter_name_and_state_e_g_hudson_ma`** (MemberPress → Settings → Fields; the slug is fixed when a field is created). The membership's Advanced tab picks which custom fields the form shows: Chapter Chair email + Chapter.
+- **WPCode PHP snippet** "Send MemberPress registration to AWS NTP Scoring App" (lives only in WordPress — this is its text, secret as XXX):
+  ```php
+  add_action('new_user_approve_user_approved', function ($user) {
+    $chapter = get_user_meta($user->ID, 'mepr_chapter_name_and_state_e_g_hudson_ma', true);
+    if (!$chapter) return;   // not an organizer signup
+    $res = wp_remote_post('<DEV or PROD /exec URL>', [
+      'headers' => ['Content-Type' => 'text/plain'],
+      'body'    => wp_json_encode(['action' => 'memberpressSignup', 'secret' => 'XXX',
+        'email' => $user->user_email, 'first' => $user->first_name, 'last' => $user->last_name, 'chapter' => $chapter]),
+      'timeout' => 15,
+    ]);
+    error_log('NTP organizer approve → app: ' . (is_wp_error($res) ? $res->get_error_message() : wp_remote_retrieve_body($res)));
+  });
+  ```
+  Never `'blocking' => false`: WordPress then drops the request before it reaches Google (that was the first bug). The hook is the approval, not MemberPress's signup — sending at signup too would create a pending row and the approval would then get `exists`.
+- Server: public action `memberpressSignup`, checked by Script Property `MEMBERPRESS_SECRET` (create/show with `makeMemberPressSecret`; DEV and PROD get different values, and the snippet must carry the value for the server it points at). Wrong/missing secret → "Not allowed". Chapter matched by chapterId, else by name (`chapterFromSignup_` → `chapterFromNote_`: the Chapters-tab name must appear in the typed text, case/punctuation ignored).
   - Chapter matched **and** `MEMBERPRESS_AUTO_APPROVE` = TRUE → `active` TRUE, `approvedAt` empty → `processApprovals` sends the welcome within 10 min.
-  - Otherwise → pending request (`active` FALSE) and ADMIN_EMAIL gets "Organizer registered on the website…"; approve in **Manage organizers** as usual (pick a chapter if none matched).
+  - Otherwise → pending request (`active` FALSE, `note` = "MemberPress signup — chapter: …") and ADMIN_EMAIL gets "Organizer registered on the website…"; pick the chapter and approve in **Manage organizers**.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
-- Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address, e.g. awsntptesting@gmail.com, is handled normally.
+- Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays), approve in New User Approve, check the Organizers row.
 - Test on DEV: `testMemberPressSignup` in the editor (12 checks; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists`.
 - Code: `src/MemberPress.gs`.
 

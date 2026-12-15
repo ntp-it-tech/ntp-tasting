@@ -1,8 +1,8 @@
 /**
  * MemberPress.gs — organizer registrations from the WordPress site (MemberPress Basic, no Developer Tools).
  *
- * A WPCode PHP snippet on the WordPress site listens for MemberPress's signup event and POSTs JSON to the
- * web app's /exec URL:
+ * A WPCode PHP snippet on the WordPress site listens for the New User Approve plugin's approval
+ * (new_user_approve_user_approved) and POSTs JSON to the web app's /exec URL (snippet text: CLAUDE.md):
  *   { action: 'memberpressSignup', secret: '<MEMBERPRESS_SECRET>',
  *     email, first, last, chapter }        // chapter = chapterId or chapter name from the signup form
  *
@@ -10,7 +10,7 @@
  *  - chapter matched (by chapterId, or by name like chapterFromNote_) and Script Property
  *    MEMBERPRESS_AUTO_APPROVE = TRUE → active = TRUE, approvedAt empty; processApprovals welcomes them
  *    within 10 minutes (same as ticking `active` in the sheet).
- *  - otherwise → pending request (active = FALSE) and ADMIN_EMAIL is told, as with the request form.
+ *  - otherwise → pending request (active = FALSE) and ADMIN_EMAIL is told.
  * An email already in Organizers is never changed (an admin may have deactivated it on purpose).
  * Test addresses (ntptest+<anything>@example.com, as testMemberPressSignup uses) never send email.
  */

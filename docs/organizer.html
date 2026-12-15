@@ -22,25 +22,10 @@
       <p class="muted" style="margin-top:18px">Didn't get the code? Check your spam folder, wait a minute, then
         <button class="secondary" id="resendCode" style="margin-top:6px">Email me a code again</button></p>
     </div>
-    <p class="muted" style="margin-top:24px">Not registered yet? <a class="link" href="#request" id="toRequest">Request organizer access</a></p>
+    <!-- New organizers register on the AWS website (MemberPress); link = Script Property ORGANIZER_SIGNUP_URL, via ping -->
+    <p class="muted" id="signupLine" style="margin-top:24px" hidden>New organizer? <a class="link" id="signupLink" target="_blank" rel="noopener">Register on the AWS website</a></p>
     <p class="muted" id="helpLine" hidden>Need help? <span id="helpVerb"></span> <a class="link" id="helpLink" target="_blank" rel="noopener"></a></p>
     <p class="version" id="version">Server: checking…</p>
-  </section>
-
-  <!-- Request access -->
-  <section id="request" data-view hidden>
-    <h2>Request organizer access</h2>
-    <p class="muted">The NTP admin will review your request. You'll get an email when you're approved, then sign in with your email.</p>
-    <label for="rqName">Your name</label>
-    <input id="rqName" autocomplete="name" maxlength="60">
-    <label for="rqEmail">Email</label>
-    <input id="rqEmail" type="email" autocomplete="email">
-    <label for="rqChapter">Chapter</label>
-    <select id="rqChapter"><option value="">Loading…</option></select>
-    <label for="rqNote">Anything we should know? <span class="muted">(If your chapter isn't listed, give its name here.)</span></label>
-    <textarea id="rqNote" maxlength="300"></textarea>
-    <button id="rqSend">Send request</button>
-    <button class="secondary" id="rqBack">Back to sign-in</button>
   </section>
 
   <!-- Admin: manage organizers -->
@@ -49,13 +34,14 @@
     <h2>Manage organizers</h2>
     <div id="pendingBox"></div>
 
-    <div class="card">
-      <strong>Add an organizer</strong>
+    <!-- Organizers normally arrive from the WordPress signup; this is for test accounts and emergencies, so folded -->
+    <details class="card add-org" id="addOrgBox">
+      <summary><strong>Add an organizer manually</strong> <span class="muted">(test accounts, or if the website signup is down)</span></summary>
       <label for="addName">Name</label><input id="addName" maxlength="60">
       <label for="addEmail">Email</label><input id="addEmail" type="email">
       <label for="addChapter">Chapter</label><select id="addChapter"></select><input class="newChapterName" id="addNewChapter" maxlength="80" placeholder="New chapter name" hidden>
       <button id="addOrg">Add and email them</button>
-    </div>
+    </details>
 
     <h3>All organizers</h3>
     <input id="orgFilter" placeholder="Filter by name, email or chapter">
@@ -305,7 +291,7 @@ async function sendCode(again) {
     $('#sendCode').hidden = true; $('#codeBox').hidden = false;
     $('#code').value = ''; $('#code').focus();
     msg(again ? 'A new code is on its way. Use the newest email — older codes stop working.'
-              : 'If that email is approved, a code is on its way. Not approved yet? Request access below.');
+              : 'If that email is approved, a code is on its way. New organizer? Register on the AWS website (link below).');
   } catch (e) { msg(e.message, true); }
 }
 $('#sendCode').onclick = () => sendCode(false);
@@ -323,12 +309,14 @@ $('#signout').onclick = async () => { $('#notAdmin').hidden = true; try { await 
 
 async function start() {
   const s = Session.get();
-  if (!s) return location.hash === '#request' ? openRequest() : show('signin');
+  if (!s) return show('signin');
   try {
     const [me, wines] = await Promise.all([orgApi('me'), orgApi('listWines')]);
     Session.set(Object.assign(s, me)); allWines = wines;
     // The admin is labelled Admin, never as a chapter organizer (their Organizers row is only for signing in)
-    $('#who').textContent = me.isAdmin ? `NTP Admin — ${me.name || me.email}` : `${me.chapterName} — ${me.name || me.email}`;
+    // A private test chapter is named "Test – <their name>", so show "Test chapter" instead of the name twice.
+    const chapterLabel = /^TEST/i.test(me.chapterId || '') ? 'Test chapter' : me.chapterName;
+    $('#who').textContent = me.isAdmin ? `NTP Admin — ${me.name || me.email}` : `${chapterLabel} — ${me.name || me.email}`;
     document.title = (me.isAdmin ? 'Admin' : 'Organizer') + ' — National Tasting';
     $('#adminTools').hidden = !me.isAdmin;
     document.body.classList.toggle('admin-view', !!me.isAdmin);   // admin: looks at every chapter's tastings, never runs them
@@ -372,6 +360,8 @@ async function showVersion() {
       $('#helpLink').href = help;
       $('#helpLine').hidden = false;
     }
+    // Script Property ORGANIZER_SIGNUP_URL: the WordPress Organizer Registration page.
+    if (/^https:\/\/\S+$/.test(String(d.signup || ''))) { $('#signupLink').href = d.signup; $('#signupLine').hidden = false; }
     el.textContent = `Server: ${env} · ${b ? 'rev ' + b.rev + ' · ' + b.at : 'rev unknown'}`;
     el.className = 'version ' + (env === 'PROD' ? 'prod' : 'dev');
     if (env !== window.API_ENV) {   // config.js and the server's ENVIRONMENT property disagree
@@ -399,31 +389,6 @@ $('#orgManual').onclick = () => openManual('organizer');
 $('#adminManual').onclick = () => openManual('admin');
 $('#manualClose').onclick = () => { $('#manualOverlay').hidden = true; $('#manualFrame').srcdoc = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#manualOverlay').hidden) $('#manualClose').click(); });
-
-// ---------- Request access (public) ----------
-$('#toRequest').onclick = e => { e.preventDefault(); openRequest(); };
-$('#rqBack').onclick = () => { history.replaceState(null, '', location.pathname); show('signin'); msg(''); };
-async function openRequest() {
-  show('request'); msg('');
-  if ($('#email').value) $('#rqEmail').value = $('#email').value;
-  try {
-    const chapters = await api('listChapters', {}, { quiet: true });
-    $('#rqChapter').innerHTML = '<option value="">— Pick your chapter —</option>' +
-      chapters.map(c => `<option value="${esc(c.chapterId)}">${esc(c.name)}</option>`).join('') +
-      '<option value="">My chapter isn\'t listed</option>' +
-      `<option value="${NEW_TEST}">Just trying it out (my own private test chapter)</option>`;
-  } catch (e) { msg(e.message, true); }
-}
-$('#rqSend').onclick = async () => {
-  try {
-    await api('requestAccess', { name: $('#rqName').value, email: $('#rqEmail').value,
-                                 chapterId: $('#rqChapter').value, note: $('#rqNote').value });
-    $('#email').value = $('#rqEmail').value;
-    history.replaceState(null, '', location.pathname);
-    show('signin');
-    msg('Thanks — your request has been sent. You\'ll get an email when you\'re approved.');
-  } catch (e) { msg(e.message, true); }
-};
 
 // ---------- Admin: manage organizers ----------
 let adminData = { organizers: [], chapters: [] };
@@ -747,7 +712,7 @@ $('#addOrg').onclick = async () => {
                                                    email: $('#addEmail').value, chapterId: $('#addChapter').value,
                                                    newChapterName: $('#addNewChapter').value });
     $('#addName').value = $('#addEmail').value = $('#addNewChapter').value = '';
-    $('#addNewChapter').hidden = true;
+    $('#addNewChapter').hidden = true; $('#addOrgBox').open = false;
     adminData = await orgApi('adminListOrganizers');
     renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : 'Organizer added');
   } catch (e) { msg(e.message, true); }
