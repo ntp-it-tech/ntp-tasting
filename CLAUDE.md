@@ -106,6 +106,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/Shopify.gs`. Test on DEV with `testShopifyOrder`.
 
 ## MemberPress organizer signups (WordPress)
+- **Flowchart for admins** (whole flow, every branch, settings that change the outcome, what doesn't sync, troubleshooting): https://claude.ai/artifact/K3iucoqFYnjbA6CgC8wMy5 — a claude.ai page owned by ntp-it, private until shared from its page; share it with a new admin at handover. Update it if this flow changes.
 - One approval: the admin approves a new organizer once, in WordPress (**New User Approve** plugin). That gives them the organizer-only WordPress pages and, via a snippet, the app.
 - Signup form: WordPress Organizer Registration page (MemberPress Basic; the site's MemberPress is used only for organizer signups). Custom field **Chapter (name and state, e.g. Hudson MA)**, Text, required, slug **`mepr_chapter_name_and_state_e_g_hudson_ma`** (MemberPress → Settings → Fields; the slug is fixed when a field is created). The membership's Advanced tab picks which custom fields the form shows: Chapter Chair email + Chapter.
 - **WPCode PHP snippet** "Send MemberPress registration to AWS NTP Scoring App" (lives only in WordPress — this is its text, secrets as XXX). It routes by email, so it never needs switching: test signups `awsntptesting…@gmail.com` → DEV, everyone else → PROD.
