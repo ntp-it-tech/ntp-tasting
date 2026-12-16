@@ -291,7 +291,7 @@ async function sendCode(again) {
     $('#sendCode').hidden = true; $('#codeBox').hidden = false;
     $('#code').value = ''; $('#code').focus();
     msg(again ? 'A new code is on its way. Use the newest email — older codes stop working.'
-              : 'If that email is approved, a code is on its way. New organizer? Register on the AWS website (link below).');
+              : 'If that email is approved, a code is on its way.');
   } catch (e) { msg(e.message, true); }
 }
 $('#sendCode').onclick = () => sendCode(false);
