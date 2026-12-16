@@ -48,7 +48,10 @@ function testMemberPressSignup() {
   if (!secret) throw new Error('Run makeMemberPressSecret first.');
   const post = body => JSON.parse(doPost({ postData: { contents: JSON.stringify(
     Object.assign({ action: 'memberpressSignup' }, body)) } }).getContent());
-  const cleanup = () => withLock_(() => deleteRows_('Organizers', r => /^ntptest\+mp\d+@example\.com$/.test(lower_(r.email))));
+  const cleanup = () => withLock_(() => {
+    deleteRows_('Organizers', r => /^ntptest\+mp\d+@example\.com$/.test(lower_(r.email)));
+    deleteRows_('Chapters', c => /^Zzqtest /.test(String(c.name)));   // chapters made by the new-chapter checks
+  });
   const out = [];
   const check = (label, cond, detail) => out.push((cond ? 'PASS  ' : 'FAIL  ') + label + '  ' + JSON.stringify(detail));
   const auto = isTrue_(PROPS.getProperty('MEMBERPRESS_AUTO_APPROVE'));
@@ -70,7 +73,17 @@ function testMemberPressSignup() {
     check('still one row', findRows_('Organizers', o => lower_(o.email) === 'ntptest+mp1@example.com').length === 1, '');
 
     r = post({ secret, email: 'ntptest+mp2@example.com', first: 'No', last: 'Chapter', chapter: 'Nowhere Zzzq' });
-    check('unknown chapter → pending, no chapterId', r.ok && r.data.result === 'pending' && !r.data.chapterId, r);
+    check('not "Name ST" and unknown → pending, no chapterId', r.ok && r.data.result === 'pending' && !r.data.chapterId, r);
+    check('…and no chapter created', !findOne_('Chapters', c => /zzzq/i.test(String(c.name))), '');
+
+    r = post({ secret, email: 'ntptest+mp5@example.com', first: 'New', last: 'Chapter', chapter: 'zzqtest town, ma' });
+    const made = r.ok && findOne_('Chapters', c => String(c.chapterId) === r.data.chapterId);
+    check('new "Name ST" chapter created', r.ok && r.data.newChapter && made && made.name === 'Zzqtest Town MA', r.data);
+    check(auto ? 'new chapter → auto-approved' : 'new chapter → pending (auto-approve off)',
+          r.ok && r.data.result === (auto ? 'approved' : 'pending'), r.data);
+    const r2 = post({ secret, email: 'ntptest+mp6@example.com', first: 'Second', last: 'Organizer', chapter: 'AWS Zzqtest Town Chapter MA' });
+    check('second signup joins the same chapter', r2.ok && r2.data.chapterId === r.data.chapterId && !r2.data.newChapter, r2.data);
+    check('only one such chapter', findRows_('Chapters', c => /^Zzqtest Town/.test(String(c.name))).length === 1, '');
 
     if (chap) {
       r = post({ secret, email: 'ntptest+mp3@example.com', first: 'By', last: 'Id', chapter: chap.chapterId });
