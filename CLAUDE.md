@@ -140,6 +140,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/MemberPress.gs`.
 
 ## Manuals (not public)
+- **Walkthrough slide deck** "NTP Scoring App — walkthrough" (Google Slides, owned by ntp-it, screenshots of every step from sign-in to the theme quiz): https://docs.google.com/presentation/d/1Lra3pz8s5TWfThh1W2SzM7MEBWWjGZRvw-ZCDd2PmNY/edit — slides 2–3 = signing in and registering on the AWS website, slide 10 = offline kit. Update its screenshots when the pages change. The link is safe in this public repo: only people it's shared with can open it.
+- **Admin flowchart** of organizer access (WordPress → app): see the MemberPress section.
 - Animated Organizer and Admin manuals live in `src/ManualOrganizer.html` and `src/ManualAdmin.html`. They are **git-ignored** (the repo is public) but `clasp push` uploads them, so they are served only by the API: `getManual` (`src/Manuals.gs`) returns the organizer manual to any signed-in organizer and the admin manual only to the admin (`requireAdmin_`).
 - Organizer page: **Organizer manual** button (everyone signed in) and **Admin manual** (admin only), shown full screen.
 - Only copies: this Mac's `src/` and the Apps Script project — back them up. To edit: change the HTML, then Push + update DEV web app. To give someone the admin manual without making them admin, send them the file.
