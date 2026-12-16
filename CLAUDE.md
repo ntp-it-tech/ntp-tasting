@@ -143,9 +143,10 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Code: `src/MemberPress.gs`.
 
 ## Manuals (not public)
-- **Walkthrough slide deck** "NTP Scoring App — walkthrough" (Google Slides, owned by ntp-it, screenshots of every step from sign-in to the theme quiz): https://docs.google.com/presentation/d/1Lra3pz8s5TWfThh1W2SzM7MEBWWjGZRvw-ZCDd2PmNY/edit — slides 2–3 = signing in and registering on the AWS website, slide 10 = offline kit. Update its screenshots when the pages change. The link is safe in this public repo: only people it's shared with can open it.
+- **Walkthrough slide deck** "NTP Scoring App — walkthrough" (Google Slides, owned by ntp-it, screenshots of every step from sign-in to the theme quiz): https://docs.google.com/presentation/d/1Lra3pz8s5TWfThh1W2SzM7MEBWWjGZRvw-ZCDd2PmNY/edit — slides 2–3 = signing in and registering on the AWS website (slide 3: type the chapter as "Hudson MA"; a new chapter is set up automatically), slide 10 = offline kit. Update its screenshots when the pages change. The link is safe in this public repo: only people it's shared with can open it.
 - **Admin flowchart** of organizer access (WordPress → app): see the MemberPress section.
 - Animated Organizer and Admin manuals live in `src/ManualOrganizer.html` and `src/ManualAdmin.html`. They are **git-ignored** (the repo is public) but `clasp push` uploads them, so they are served only by the API: `getManual` (`src/Manuals.gs`) returns the organizer manual to any signed-in organizer and the admin manual only to the admin (`requireAdmin_`).
+- Admin manual **section 7 (Run a health check)** has a table of every editor-run function (what it does, when to run it), grouped: health and fixes, website and Shopify, slide deck, season, DEV-only tests. Add a row when you add a function meant to be run by hand. The organizer manual (section 1) and admin manual (section 3) describe automatic chapter creation from website signups.
 - Organizer page: **Organizer manual** button (everyone signed in) and **Admin manual** (admin only), shown full screen.
 - Only copies: this Mac's `src/` and the Apps Script project — back them up. To edit: change the HTML, then Push + update DEV web app. To give someone the admin manual without making them admin, send them the file.
 
