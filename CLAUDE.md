@@ -71,7 +71,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Going live (start of the 2027 season)
 1. In docs/js/config.js set `LIVE_SITE_USES_PROD = true`. Commit + push → the GitHub site talks to PROD. Pages opened from this Mac (Live Server, 127.0.0.1, LAN IPs, file://) always use DEV, so config.js is never edited for testing.
-2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET. Same for the WordPress MemberPress snippet: PROD /exec URL + PROD's MEMBERPRESS_SECRET (run `makeMemberPressSecret` in PROD). Also set PROD's `MEMBERPRESS_AUTO_APPROVE` = TRUE and `ORGANIZER_SIGNUP_URL`, and name PROD's chapters "Name ST" (e.g. Hudson MA).
+2. Shopify Flow: its HTTP request URL → the PROD /exec URL, with PROD's SHOPIFY_SECRET. The WordPress snippet already sends real organizers to PROD (test addresses to DEV) — check it carries PROD's current MEMBERPRESS_SECRET. Also set PROD's `MEMBERPRESS_AUTO_APPROVE` = TRUE and `ORGANIZER_SIGNUP_URL`, and name PROD's chapters "Name ST" (e.g. Hudson MA).
 3. Re-check PROD's Wines, Chapters and Organizers (made from DEV on the day PROD was set up), run checkSetup in PROD.
 4. tools/e2e.mjs uses the FIRST /exec URL in config.js — keep `DEV_API` first so the test always hits DEV, never PROD's real data.
 
@@ -108,26 +108,33 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## MemberPress organizer signups (WordPress)
 - One approval: the admin approves a new organizer once, in WordPress (**New User Approve** plugin). That gives them the organizer-only WordPress pages and, via a snippet, the app.
 - Signup form: WordPress Organizer Registration page (MemberPress Basic; the site's MemberPress is used only for organizer signups). Custom field **Chapter (name and state, e.g. Hudson MA)**, Text, required, slug **`mepr_chapter_name_and_state_e_g_hudson_ma`** (MemberPress → Settings → Fields; the slug is fixed when a field is created). The membership's Advanced tab picks which custom fields the form shows: Chapter Chair email + Chapter.
-- **WPCode PHP snippet** "Send MemberPress registration to AWS NTP Scoring App" (lives only in WordPress — this is its text, secret as XXX):
+- **WPCode PHP snippet** "Send MemberPress registration to AWS NTP Scoring App" (lives only in WordPress — this is its text, secrets as XXX). It routes by email, so it never needs switching: test signups `awsntptesting…@gmail.com` → DEV, everyone else → PROD.
   ```php
   add_action('new_user_approve_user_approved', function ($user) {
     $chapter = get_user_meta($user->ID, 'mepr_chapter_name_and_state_e_g_hudson_ma', true);
     if (!$chapter) return;   // not an organizer signup
-    $res = wp_remote_post('<DEV or PROD /exec URL>', [
+    // Test signups (awsntptesting…@gmail.com) go to DEV; everyone else to PROD.
+    $isTest = (bool) preg_match('/^awsntptesting(\+[^@]*)?@gmail\.com$/i', $user->user_email);
+    $url = $isTest
+      ? 'https://script.google.com/macros/s/<DEV deployment ID>/exec'
+      : 'https://script.google.com/macros/s/<PROD deployment ID>/exec';
+    $secret = $isTest ? 'XXX' /* DEV MEMBERPRESS_SECRET */ : 'XXX' /* PROD MEMBERPRESS_SECRET */;
+    $res = wp_remote_post($url, [
       'headers' => ['Content-Type' => 'text/plain'],
-      'body'    => wp_json_encode(['action' => 'memberpressSignup', 'secret' => 'XXX',
+      'body'    => wp_json_encode(['action' => 'memberpressSignup', 'secret' => $secret,
         'email' => $user->user_email, 'first' => $user->first_name, 'last' => $user->last_name, 'chapter' => $chapter]),
       'timeout' => 15,
     ]);
-    error_log('NTP organizer approve → app: ' . (is_wp_error($res) ? $res->get_error_message() : wp_remote_retrieve_body($res)));
+    error_log('NTP organizer approve → ' . ($isTest ? 'DEV' : 'PROD') . ': ' .
+      (is_wp_error($res) ? $res->get_error_message() : wp_remote_retrieve_body($res)));
   });
   ```
-  Never `'blocking' => false`: WordPress then drops the request before it reaches Google (that was the first bug). The hook is the approval, not MemberPress's signup — sending at signup too would create a pending row and the approval would then get `exists`.
+  Never `'blocking' => false`: WordPress then drops the request before it reaches Google (that was the first bug). The hook is the approval, not MemberPress's signup — sending at signup too would create a pending row and the approval would then get `exists`. A new test address must be added to the `preg_match`, or it goes to PROD. If a secret is changed in Script Properties, change it in the snippet too.
 - Server: public action `memberpressSignup`, checked by Script Property `MEMBERPRESS_SECRET` (create/show with `makeMemberPressSecret`; DEV and PROD get different values, and the snippet must carry the value for the server it points at). Wrong/missing secret → "Not allowed". Chapter matched by chapterId, else by name (`chapterFromSignup_` → `chapterFromNote_`: the Chapters-tab name must appear in the typed text, case/punctuation ignored).
   - Chapter matched **and** `MEMBERPRESS_AUTO_APPROVE` = TRUE → `active` TRUE, `approvedAt` empty → `processApprovals` sends the welcome within 10 min.
   - Otherwise → pending request (`active` FALSE, `note` = "MemberPress signup — chapter: …") and ADMIN_EMAIL gets "Organizer registered on the website…"; pick the chapter and approve in **Manage organizers**.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
-- Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays), approve in New User Approve, check the Organizers row.
+- Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays; the snippet sends it to DEV), approve in New User Approve, check DEV's Organizers row.
 - Test on DEV: `testMemberPressSignup` in the editor (12 checks; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists`.
 - Code: `src/MemberPress.gs`.
 
