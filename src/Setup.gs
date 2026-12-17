@@ -60,7 +60,11 @@ function installTriggers() {
     .filter(t => handlers.includes(t.getHandlerFunction()))
     .forEach(t => ScriptApp.deleteTrigger(t));
   handlers.forEach(h => ScriptApp.newTrigger(h).timeBased().everyMinutes(10).create());
-  console.log('Triggers installed: ' + handlers.join(', '));
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'backupMasterSheet')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('backupMasterSheet').timeBased().everyDays(1).atHour(2).create();   // Backup.gs
+  console.log('Triggers installed: ' + handlers.join(', ') + ' (every 10 min), backupMasterSheet (nightly, about 2 am)');
 }
 
 /** Delete expired organizer sessions. Optional: add a daily trigger for it. */

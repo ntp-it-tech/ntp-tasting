@@ -18,7 +18,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
   - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow; `MemberPress.gs` organizer signups from the WordPress site
-  - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Tests.gs` (DEV only)
+  - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Backup.gs` nightly master-sheet backup; `Tests.gs` (DEV only)
 - clasp 3 (3.4.x). Project files in the top folder: `.clasp-dev.json` and `.clasp-prod.json` (both `rootDir: src`), picked with `-P`: `clasp -P .clasp-dev.json push`. PROD also needs `-I .claspignore-prod` (excludes Tests.gs). There is no plain `.clasp.json`, so a bare `clasp push` refuses — on purpose. The VS Code tasks and `npm run push:dev|push:prod` carry the right flags.
 - Web app deployment: **Execute as: Me**, **Who has access: Anyone**.
 
@@ -39,6 +39,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `MEMBERPRESS_AUTO_APPROVE` — `TRUE` (set on DEV) = organizers approved on WordPress whose chapter is recognised start active (welcomed by `processApprovals` within 10 min); unset = every one is a pending request in Manage organizers
 - `ORGANIZER_SIGNUP_URL` — the WordPress Organizer Registration page; the sign-in page shows "New organizer? Register on the AWS website" (comes with `ping`; no link if unset, checkSetup warns) and "Not approved" emails name it
 - `ARCHIVE_<year>` — old master sheet IDs, written by `startNewSeason`
+- `BACKUP_FOLDER_ID` — Drive folder of master-sheet backups (made on first use); `BACKUP_KEEP_DAYS` — days to keep them (default 30); `LAST_BACKUP_AT` — written by each backup, read by checkSetup
 
 ## Admin
 - Exactly one admin: the email in Script Property **`ADMIN_EMAIL`** (now ntp-it@americanwinesociety.net; case doesn't matter). `isAdminEmail_` in Auth.gs; `me`/`verifyCode` return `isAdmin`, and admin actions call `requireAdmin_`.
@@ -92,6 +93,12 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Live site: https://ntp-it-tech.github.io/ntp-tasting/ (repo github.com/ntp-it-tech/ntp-tasting, public, Pages from main /docs). Set Script Property ORGANIZER_PAGE_URL to …/ntp-tasting/organizer.html.
 - Health check: run `checkSetup` in the Apps Script editor and read the log.
 - End-to-end test of the tasting flow against the deployed web app (76 checks: setup, join/PIN, phone scoring, one-at-a-time, wine-by-wine reveal, paper grid, judges, faults, stats maths, close/reveal, delete): `node tools/e2e.mjs request <email>`, then `verify <email> <code>`, then `run`, then `signout`. Run it as an organizer of a test chapter, never as the admin (the admin can't create tastings); it deletes its own tasting. It also builds the offline kit (score sheet and presentation PDFs) and fetches the organizer manual.
+
+## Backups of the master sheet
+- `backupMasterSheet` (`src/Backup.gs`) copies the whole master sheet (every tab) into the Drive folder "NTP master backups (DEV|PROD)" (ntp-it's My Drive, not shared), named `NTP tasting Master backup <ENV> yyyy-MM-dd HHmm`. Copies older than BACKUP_KEEP_DAYS (default 30) go to the Drive trash; the newest is always kept.
+- Runs nightly at about 2 am (America/New_York) from the trigger `installTriggers` adds; set up on DEV and PROD Dec 2026. checkSetup warns if the trigger is missing or the last backup is over 2 days old. Also run it by hand before anything risky (startNewSeason, big edits in the sheet).
+- Restore: open the backup and copy the lost rows back into the master; for a ruined master, put the backup's ID into MASTER_SPREADSHEET_ID (rename it and move it out of the backup folder, or it is trashed after BACKUP_KEEP_DAYS).
+- Backups hold the Sessions tab (sign-in tokens) too — keep the folder unshared.
 
 ## New season (once a year)
 - One master sheet per season. After the last tasting of the season, run **`startNewSeason`** in the Apps Script editor (`src/Season.gs`). It refuses while any tasting is open (`startNewSeasonForce` overrides).

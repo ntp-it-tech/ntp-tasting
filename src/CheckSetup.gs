@@ -165,6 +165,15 @@ function checkSetup() {
   else warn('National stats trigger not installed — national averages won\'t update. Run installTriggers.');
   if (handlers.includes('processApprovals')) ok('Organizer approvals trigger installed');
   else warn('Organizer approvals trigger not installed — ticking "active" in the sheet won\'t email the new organizer. Run installTriggers.');
+  if (handlers.includes('backupMasterSheet')) ok('Nightly backup trigger installed');
+  else warn('Nightly backup trigger not installed — the master sheet isn\'t backed up. Run installTriggers.');
+  const lastBackup = PROPS.getProperty('LAST_BACKUP_AT');
+  if (!lastBackup) warn('No backup made yet. Run backupMasterSheet once to check it works.');
+  else {
+    const hours = (Date.now() - new Date(lastBackup).getTime()) / 3600000;
+    if (hours > 48) warn(`Last backup was ${Math.round(hours / 24)} days ago (${lastBackup}). Check the backupMasterSheet trigger's executions.`);
+    else ok(`Last backup ${Math.round(hours)} h ago, kept ${backupKeepDays_()} days, folder ${PROPS.getProperty('BACKUP_FOLDER_ID') || '?'}`);
+  }
 
   // ---------- Email ----------
   try {
