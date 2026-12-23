@@ -89,7 +89,7 @@ const SHEETS = {
                   'wines', 'otherItems', 'discountCodes', 'note', 'receivedAt'],
   // Theme quiz (Quiz.gs). eventId empty = national question for the season; else that tasting's own extra.
   QuizQuestions: ['questionId', 'eventId', 'position', 'question', 'choiceA', 'choiceB', 'choiceC', 'choiceD', 'answer',
-                  'difficulty', 'topic', 'explanation', 'source'],
+                  'difficulty', 'topic', 'explanation', 'source', 'points'],
   QuizAnswers:   ['eventId', 'questionId', 'tasterId', 'choice', 'timestamp'],
 };
 

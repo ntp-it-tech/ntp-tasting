@@ -271,7 +271,7 @@ function renderQuizBox() {
   if (!L) { box.innerHTML = ''; return; }
   if (L.mode === 'room') { box.innerHTML = '<b>Quiz time!</b> The question is on the screen — answer out loud.'; return; }
   if (L.state === 'ask') quizState.timer = setInterval(() => { if (!document.hidden) loadQuiz(); }, 4000);
-  const head = `<div class="muted">Theme quiz — ${esc(L.label)}</div><h3>${esc(L.question)}</h3>`;
+  const head = `<div class="muted">Theme quiz — ${esc(L.label)}${L.points !== '' && L.points != null ? ` · ${esc(L.points)} point${L.points == 1 ? '' : 's'}` : ''}</div><h3>${esc(L.question)}</h3>`;
   if (L.state === 'ask') {
     box.innerHTML = head + `<div class="qp-choices">${L.choices.map(c =>
       `<button class="secondary${L.mine === c.letter ? ' picked' : ''}" data-choice="${c.letter}"><b>${c.letter}</b> ${esc(c.text)}</button>`).join('')}</div>

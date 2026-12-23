@@ -229,5 +229,7 @@ body.read-only #quizLive button { display: none !important; }
 .qe-meta label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
 .qe-meta select { width: auto; padding: 6px 8px; font-size: 15px; }
 .qe-meta .q-topic::after { content: none; }
+.qe-meta input.qe-points { width: 70px; padding: 6px 8px; font-size: 15px; }
+.q-pts { display: inline-block; font-size: 12px; font-weight: 600; color: var(--wine); margin-top: 2px; }
 .qe-expl { font-size: 14px; margin: 4px 0; }
 .quiz-edit.imported { background: #fff8e1; }

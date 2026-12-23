@@ -4,7 +4,7 @@
  * Questions: national ones (QuizQuestions.eventId empty; the admin enters them once a season on Manage quiz)
  * plus a tasting's own extras (eventId = that tasting; the organizer adds them on the tasting page).
  * Each question has 2–4 choices (A–D) and one correct letter, plus optional difficulty (Easy / Medium / Difficult —
- * the organizer filters the quiz card by level), topic, explanation and source (from the committee's quiz sheet,
+ * the organizer filters the quiz card by level), topic, explanation, source and points (from the committee's quiz sheet,
  * imported on Manage quiz; organizer page only, never sent to phones).
  *
  * At the event the organizer runs one question at a time (Events.quizQuestionId / quizState / quizMode):
@@ -28,11 +28,20 @@ function quizLevel_(v) {
 }
 
 /** Questions as the page uses them. own = this tasting's extra (editable by its organizer). */
+/** Points for a question: '' (none) or a number 0–100 (the committee's sheet: Easy 1, Medium 3, Difficult 5). null = invalid. */
+function quizPoints_(v) {
+  const s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return '';
+  const n = Number(s);
+  return isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null;
+}
+
 function quizQuestion_(r) {
   const choices = QUIZ_LETTERS.map(l => ({ letter: l, text: String(r['choice' + l] || '') })).filter(c => c.text);
   return { questionId: r.questionId, own: !!r.eventId, question: String(r.question || ''), choices,
            answer: String(r.answer || '').toUpperCase(), difficulty: quizLevel_(r.difficulty) || '',
-           topic: String(r.topic || ''), explanation: String(r.explanation || ''), source: String(r.source || '') };
+           topic: String(r.topic || ''), explanation: String(r.explanation || ''), source: String(r.source || ''),
+           points: quizPoints_(r.points) === null ? '' : quizPoints_(r.points) };
 }
 
 /** National questions first (season order), then this tasting's own; labelled Q1, Q2, … */
@@ -62,10 +71,12 @@ function cleanQuiz_(list) {
     if (!QUIZ_LETTERS.slice(0, filled).includes(answer)) throw new AppError(`${n}: pick which answer is correct.`);
     const difficulty = quizLevel_(q.difficulty);
     if (difficulty === null) throw new AppError(`${n}: difficulty must be Easy, Medium or Difficult (or empty).`);
+    const points = quizPoints_(q.points);
+    if (points === null) throw new AppError(`${n}: points must be a number from 0 to 100 (or empty).`);
     return { questionId: /^Q[\w-]+$/.test(q.questionId || '') ? q.questionId : 'Q' + randomToken_(10),
              question, choiceA: choices[0], choiceB: choices[1], choiceC: choices[2], choiceD: choices[3], answer,
              difficulty, topic: cleanText_(q.topic, 100), explanation: cleanText_(q.explanation, 1000),
-             source: cleanText_(q.source, 200) };
+             source: cleanText_(q.source, 200), points };
   }).filter(Boolean);
 }
 
@@ -179,7 +190,7 @@ function getQuiz(p, ctx) {
   if (!q) return { live: null };
   const answers = findRows_('QuizAnswers', a => a.eventId === ev.eventId && a.questionId === q.questionId);
   const mine = answers.find(a => a.tasterId === p.tasterId);
-  const out = { key: liveKey_(live), mode: 'phones', state: live.state, questionId: q.questionId, label: q.label,
+  const out = { key: liveKey_(live), mode: 'phones', state: live.state, questionId: q.questionId, label: q.label, points: q.points,
                 question: q.question, choices: q.choices, mine: mine ? mine.choice : null, answered: answers.length };
   if (live.state === 'answer') Object.assign(out, { answer: q.answer, tally: quizTally_(q, answers) });
   return { live: out };

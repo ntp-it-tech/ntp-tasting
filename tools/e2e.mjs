@@ -198,11 +198,13 @@ try {
     questions: [{ question: 'Q?', choices: ['a', 'b'], answer: '' }] }), /correct/i);
   await expectError('quiz difficulty other than Easy/Medium/Difficult refused', () => org('saveEventQuiz', { eventId: ev.eventId,
     questions: [{ question: 'Q?', choices: ['a', 'b'], answer: 'A', difficulty: 'Impossible' }] }), /difficulty/i);
+  await expectError('quiz points outside 0–100 refused', () => org('saveEventQuiz', { eventId: ev.eventId,
+    questions: [{ question: 'Q?', choices: ['a', 'b'], answer: 'A', points: 'lots' }] }), /points/i);
   let qz = await org('saveEventQuiz', { eventId: ev.eventId, questions: [{ question: 'Which grape is the theme?', choices: ['Syrah', 'Grenache', 'Mourvèdre', ''], answer: 'B',
-    difficulty: 'hard', topic: 'Garnacha', explanation: 'Grenache is the French name.' }] });
+    difficulty: 'hard', topic: 'Garnacha', explanation: 'Grenache is the French name.', points: '5' }] });
   const own = qz.questions.filter(q => q.own);
   check('own quiz question saved (3 choices, answer B)', own.length === 1 && own[0].choices.length === 3 && own[0].answer === 'B', JSON.stringify(own));
-  check('difficulty "hard" saved as Difficult, with topic and explanation', own[0].difficulty === 'Difficult' && own[0].topic === 'Garnacha' &&
+  check('difficulty "hard" saved as Difficult, with topic, explanation and 5 points', own[0].difficulty === 'Difficult' && own[0].topic === 'Garnacha' && own[0].points === 5 &&
     own[0].explanation === 'Grenache is the French name.', JSON.stringify(own[0]));
   const qid = own[0].questionId;
   const Q = (action, who, extra = {}) => call(action, { ...access, tasterId: who.tasterId, ...extra });
@@ -212,7 +214,7 @@ try {
   await expectError('no phone answers in room mode', () => Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' }), /finished/i);
   await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'phones' });
   let lv = (await Q('getQuiz', ann)).live;
-  check('phones get the question, not the answer', lv.question && lv.choices.length === 3 && lv.answer === undefined && lv.explanation === undefined && !('tally' in lv), JSON.stringify(lv));
+  check('phones get the question and points, not the answer', lv.question && lv.choices.length === 3 && lv.answer === undefined && lv.explanation === undefined && lv.points === 5 && !('tally' in lv), JSON.stringify(lv));
   check('results poll carries the quiz key', !!(await Q('getResults', bob)).quiz);
   await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' });
   await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'B' });   // changed her mind

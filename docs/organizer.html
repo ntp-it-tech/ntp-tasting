@@ -98,7 +98,7 @@
     <button class="secondary" id="quizAdminBack">← All tastings</button>
     <h2>This season's theme quiz</h2>
     <p class="hint">Every chapter gets these questions on its tasting page, numbered Q1, Q2… in this order (organizers can add their own after them).
-      Give each a difficulty: organizers pick a level (Easy, Medium, Difficult) on the quiz card and ask whichever questions they like from it.
+      Give each a difficulty and points (the committee uses Easy 1, Medium 3, Difficult 5): organizers pick a level (Easy, Medium, Difficult) on the quiz card and ask whichever questions they like from it.
       Each question needs at least answers A and B; tick the correct one. Leave a whole row empty to remove it.
       Chapters' answers are tallied, and the tasting page shows the national % correct for each question.</p>
     <details class="card import-box" id="quizImport">
@@ -1058,7 +1058,7 @@ function renderQuiz() {
         <span class="ql-n">${l === 'All' ? qs.length : counts[l]}</span></button>`).join('') : '';
   const shownQs = qs.filter(q => quizLevel === 'All' || q.own || q.difficulty === quizLevel || (lq && lq.questionId === q.questionId));
   $('#quizList').innerHTML = qs.length ? `<table class="quiz-table">${shownQs.map(q => `<tr${lq && lq.questionId === q.questionId ? ' class="is-live"' : ''}>
-      <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}${q.difficulty ? `<br><span class="q-level q-${q.difficulty.toLowerCase()}">${q.difficulty}</span>` : ''}</td>
+      <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}${q.difficulty ? `<br><span class="q-level q-${q.difficulty.toLowerCase()}">${q.difficulty}</span>` : ''}${q.points !== '' && q.points != null ? `<br><span class="q-pts">${q.points} pt${q.points == 1 ? '' : 's'}</span>` : ''}</td>
       <td style="text-align:left">${q.topic ? `<span class="q-topic">${esc(q.topic)}</span> ` : ''}${esc(q.question)}<div class="muted">${q.tally.n ? 'Chapter: ' + pctText(q.tally) : ''}${q.national ? ` · National: ${q.national.pct}% (${q.national.chapters} chapter${q.national.chapters === 1 ? '' : 's'})` : ''}</div></td>
       <td class="quiz-btns"><button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="room">Ask the room</button>
         <button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="phones">Send to phones</button></td></tr>`).join('')}</table>`
@@ -1085,7 +1085,7 @@ function quizBars(q, withCounts) {
 function renderQuizScreen() {
   const lq = liveQuestion(); if (!lq) return;
   const phones = quiz.live.mode === 'phones', shown = quiz.live.state === 'answer';
-  $('#qoLabel').textContent = lq.label + (lq.difficulty ? ' · ' + lq.difficulty : '') + (phones ? ' — answer on your phone' : '');
+  $('#qoLabel').textContent = lq.label + (lq.difficulty ? ' · ' + lq.difficulty : '') + (lq.points !== '' && lq.points != null ? ` · ${lq.points} point${lq.points == 1 ? '' : 's'}` : '') + (phones ? ' — answer on your phone' : '');
   $('#qoQuestion').textContent = lq.question;
   $('#qoChoices').innerHTML = shown ? quizBars(lq, phones)
     : lq.choices.map(c => `<div class="quiz-choice"><b>${c.letter}</b> ${esc(c.text)}</div>`).join('');
@@ -1123,6 +1123,7 @@ function quizEditor(box, questions) {
   const row = q => `<div class="quiz-edit" data-qid="${esc(q.questionId || '')}" data-extra="${esc(JSON.stringify({ topic: q.topic || '', explanation: q.explanation || '', source: q.source || '' }))}">
       <div class="qe-meta"><label>Difficulty <select class="qe-level">${['', 'Easy', 'Medium', 'Difficult'].map(l =>
         `<option value="${l}"${(q.difficulty || '') === l ? ' selected' : ''}>${l || '—'}</option>`).join('')}</select></label>
+        <label>Points <input type="number" class="qe-points" min="0" max="100" step="any" value="${esc(q.points ?? '')}"></label>
         ${q.topic ? `<span class="q-topic">${esc(q.topic)}</span>` : ''}</div>
       <textarea class="qe-q" rows="2" placeholder="Question">${esc(q.question || '')}</textarea>
       ${q.explanation ? `<div class="muted qe-expl">Explanation: ${esc(q.explanation)}</div>` : ''}
@@ -1152,6 +1153,7 @@ function quizEditorRead(box) {
     choices: [...r.querySelectorAll('.qe-c')].map(i => i.value),
     answer: (r.querySelector('input[type=radio]:checked') || {}).value || '',
     difficulty: r.querySelector('.qe-level').value,
+    points: r.querySelector('.qe-points').value,
     ...JSON.parse(r.dataset.extra || '{}'),
   }));
 }
@@ -1183,11 +1185,12 @@ $('#quizAdminAdd').onclick = () => quizEditorAdd($('#quizAdminEditor'));
 /** "54 questions: 18 Easy, 19 Medium, 17 Difficult" under the Manage quiz import box. */
 function quizAdminCounts() {
   const qs = quizEditorRead($('#quizAdminEditor')).filter(q => q.question.trim());
-  const n = l => qs.filter(q => q.difficulty === l).length, none = qs.filter(q => !q.difficulty).length;
+  const n = l => qs.filter(q => q.difficulty === l).length, none = qs.filter(q => !q.difficulty).length,
+        noPts = qs.filter(q => String(q.points ?? '').trim() === '').length;
   $('#quizAdminCounts').textContent = qs.length ? `${qs.length} question(s): ${QUIZ_LEVELS.map(l => `${n(l)} ${l}`).join(', ')}` +
-    (none ? `, ${none} with no difficulty` : '') : '';
+    (none ? `, ${none} with no difficulty` : '') + (noPts ? ` · ${noPts} with no points` : '') : '';
 }
-$('#quizAdminEditor').addEventListener('change', e => { if (e.target.matches('.qe-level')) quizAdminCounts(); });
+$('#quizAdminEditor').addEventListener('change', e => { if (e.target.matches('.qe-level, .qe-points')) quizAdminCounts(); });
 
 // --- Quiz import: the committee's sheet (pasted cells or CSV) → fill the editor for review (not saved yet) ---
 const QUIZ_HEADERS = [
@@ -1202,6 +1205,7 @@ const QUIZ_HEADERS = [
   ['topic',       /^(topic|category|subject|theme)$/],
   ['explanation', /^(explanation|explain|why|notes?|rationale)$/],
   ['source',      /^(source|source ?page|reference|ref)$/],
+  ['points',      /^(points?|pts|marks?|value)$/],
 ];
 function quizHeaderMap(row) {
   const map = {};
@@ -1227,7 +1231,7 @@ function quizFromRows(rows) {
     const difficulty = /^(easy|e|1)/.test(lv) ? 'Easy' : /^(med|m|2|inter|mod)/.test(lv) ? 'Medium'
       : /^(diff|hard|d|h|3|adv|exp)/.test(lv) ? 'Difficult' : '';
     return { question: get(r, 'question'), choices: choices.map(text => ({ text })), answer, difficulty,
-             topic: get(r, 'topic'), explanation: get(r, 'explanation'), source: get(r, 'source') };
+             topic: get(r, 'topic'), explanation: get(r, 'explanation'), source: get(r, 'source'), points: get(r, 'points') };
   }).filter(q => q.question);
 }
 $('#quizImportBtn').onclick = async () => {
