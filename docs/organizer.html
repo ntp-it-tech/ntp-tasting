@@ -97,9 +97,24 @@
   <section id="quizAdmin" data-view hidden>
     <button class="secondary" id="quizAdminBack">← All tastings</button>
     <h2>This season's theme quiz</h2>
-    <p class="hint">Every chapter gets these questions, in this order, on its tasting page (organizers can add their own after them).
+    <p class="hint">Every chapter gets these questions on its tasting page, numbered Q1, Q2… in this order (organizers can add their own after them).
+      Give each a difficulty: organizers pick a level (Easy, Medium, Difficult) on the quiz card and ask whichever questions they like from it.
       Each question needs at least answers A and B; tick the correct one. Leave a whole row empty to remove it.
       Chapters' answers are tallied, and the tasting page shows the national % correct for each question.</p>
+    <details class="card import-box" id="quizImport">
+      <summary><strong>Import from a spreadsheet</strong></summary>
+      <p class="muted">In the committee's quiz sheet, select the rows with the header row (No., Topic, Question, A, B, C, D, Correct,
+        Difficulty, Explanation, Source page) and copy, then paste below. Or choose a CSV file. Headers are matched by name, in any order:
+        Question; A / B / C / D (or Choice A, Option A…); Correct / Answer (a letter, or the text of the right answer);
+        Difficulty / Level (Easy, Medium, Difficult — Hard counts as Difficult); Topic; Explanation; Source. Rows with no question are skipped.
+        A question already in the quiz with the same wording keeps its place in the national tallies.</p>
+      <textarea id="quizImportText" rows="6" placeholder="Paste spreadsheet cells here"></textarea>
+      <label for="quizImportFile">…or a CSV file</label>
+      <input type="file" id="quizImportFile" accept=".csv,.tsv,.txt,text/csv">
+      <label class="check-line"><input type="checkbox" id="quizImportReplace" checked> Replace all questions (questions not in the import are removed when you save)</label>
+      <button class="secondary" id="quizImportBtn">Fill the questions</button>
+    </details>
+    <p class="muted" id="quizAdminCounts"></p>
     <div id="quizAdminEditor"></div>
     <button class="secondary" id="quizAdminAdd">Add a question</button>
     <button id="quizAdminSave">Save quiz</button>
@@ -224,7 +239,7 @@
     <div class="card run-only">
       <strong>Enter scores</strong> <span class="muted">(from paper sheets, or live)</span>
       <div><span id="scoredCount"></span> <span class="muted" id="liveNote"></span></div>
-      <p class="hint">Under each score is the wine's condition (Sound unless changed). Tab jumps from score to score, so paper entry stays quick. Click a dropdown only when a taster marked a fault.</p>
+      <p class="hint">Under each score is the wine's condition (Sound unless changed). Tab jumps from score to score, so paper entry stays quick. Click the box only when a taster marked a fault; tick as many faults as they wrote.</p>
       <div style="overflow-x:auto"><table id="grid"></table></div>
       <button class="secondary" id="addRow">Add taster</button>
       <p class="range-error" id="gridError" hidden></p>
@@ -240,8 +255,10 @@
     <div class="card" id="quizCard">
       <strong>Theme quiz</strong> <button class="secondary small" id="quizRefresh">Refresh</button>
       <p class="muted run-only">Run one question at a time. <b>Ask the room</b>: the question goes on the projector and people answer aloud.
-        <b>Send to phones</b>: everyone taps an answer on their phone, and you see the chapter's tally.</p>
+        <b>Send to phones</b>: everyone taps an answer on their phone, and you see the chapter's tally.
+        Pick a level to see only those questions, then ask as many as you like.</p>
       <div id="quizLive" class="quiz-live" hidden></div>
+      <div id="quizLevels" class="quiz-levels" role="group" aria-label="Question level"></div>
       <div id="quizList"></div>
       <details class="quiz-own run-only" id="quizOwn">
         <summary>Add your own questions <span class="muted">(this tasting only — shows the answers, so keep it off the projector)</span></summary>
@@ -999,6 +1016,12 @@ $('#openPres').onclick = async () => {
 // ---------- Theme quiz ----------
 // quiz = { questions: [{questionId, label, own, question, choices:[{letter,text}], answer, tally, national}], live, joined }
 let quiz = null, quizTimer = null;
+const QUIZ_LEVELS = ['Easy', 'Medium', 'Difficult'];
+let quizLevel = localStorage.getItem('ntpQuizLevel') || 'All';
+$('#quizLevels').addEventListener('click', e => {
+  const b = e.target.closest('[data-qlevel]'); if (!b) return;
+  quizLevel = b.dataset.qlevel; localStorage.setItem('ntpQuizLevel', quizLevel); renderQuiz();
+});
 async function loadQuiz(quiet) {
   if (!current) return;
   try {
@@ -1024,10 +1047,19 @@ function renderQuiz() {
       ${shown ? '' : '<button data-qact="answer">Show answer</button>'}
       <button class="secondary" data-qact="end">End question</button>`;
   }
-  // All questions
-  $('#quizList').innerHTML = qs.length ? `<table class="quiz-table">${qs.map(q => `<tr${lq && lq.questionId === q.questionId ? ' class="is-live"' : ''}>
-      <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}</td>
-      <td style="text-align:left">${esc(q.question)}<div class="muted">${q.tally.n ? 'Chapter: ' + pctText(q.tally) : ''}${q.national ? ` · National: ${q.national.pct}% (${q.national.chapters} chapter${q.national.chapters === 1 ? '' : 's'})` : ''}</div></td>
+  // Level buttons (only levels that have questions), then the questions of the chosen level.
+  // Your own questions show at every level; the live question always shows.
+  const counts = Object.fromEntries(QUIZ_LEVELS.map(l => [l, qs.filter(q => !q.own && q.difficulty === l).length]));
+  const levels = QUIZ_LEVELS.filter(l => counts[l]);
+  if (quizLevel !== 'All' && !levels.includes(quizLevel)) quizLevel = 'All';
+  $('#quizLevels').hidden = !levels.length;
+  $('#quizLevels').innerHTML = levels.length ? ['All'].concat(levels).map(l =>
+      `<button class="small ${l === quizLevel ? '' : 'secondary'}" data-qlevel="${l}" aria-pressed="${l === quizLevel}">${l}
+        <span class="ql-n">${l === 'All' ? qs.length : counts[l]}</span></button>`).join('') : '';
+  const shownQs = qs.filter(q => quizLevel === 'All' || q.own || q.difficulty === quizLevel || (lq && lq.questionId === q.questionId));
+  $('#quizList').innerHTML = qs.length ? `<table class="quiz-table">${shownQs.map(q => `<tr${lq && lq.questionId === q.questionId ? ' class="is-live"' : ''}>
+      <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}${q.difficulty ? `<br><span class="q-level q-${q.difficulty.toLowerCase()}">${q.difficulty}</span>` : ''}</td>
+      <td style="text-align:left">${q.topic ? `<span class="q-topic">${esc(q.topic)}</span> ` : ''}${esc(q.question)}<div class="muted">${q.tally.n ? 'Chapter: ' + pctText(q.tally) : ''}${q.national ? ` · National: ${q.national.pct}% (${q.national.chapters} chapter${q.national.chapters === 1 ? '' : 's'})` : ''}</div></td>
       <td class="quiz-btns"><button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="room">Ask the room</button>
         <button class="secondary small" data-qask="${esc(q.questionId)}" data-mode="phones">Send to phones</button></td></tr>`).join('')}</table>`
     : '<p class="muted">No quiz questions yet. The NTP admin adds the season\'s quiz; you can add your own below.</p>';
@@ -1053,7 +1085,7 @@ function quizBars(q, withCounts) {
 function renderQuizScreen() {
   const lq = liveQuestion(); if (!lq) return;
   const phones = quiz.live.mode === 'phones', shown = quiz.live.state === 'answer';
-  $('#qoLabel').textContent = lq.label + (phones ? ' — answer on your phone' : '');
+  $('#qoLabel').textContent = lq.label + (lq.difficulty ? ' · ' + lq.difficulty : '') + (phones ? ' — answer on your phone' : '');
   $('#qoQuestion').textContent = lq.question;
   $('#qoChoices').innerHTML = shown ? quizBars(lq, phones)
     : lq.choices.map(c => `<div class="quiz-choice"><b>${c.letter}</b> ${esc(c.text)}</div>`).join('');
@@ -1088,8 +1120,12 @@ $('#quizRefresh').onclick = () => loadQuiz(false);
 
 /** Question editor rows (used for the admin's national quiz and an organizer's own questions). */
 function quizEditor(box, questions) {
-  const row = q => `<div class="quiz-edit" data-qid="${esc(q.questionId || '')}">
+  const row = q => `<div class="quiz-edit" data-qid="${esc(q.questionId || '')}" data-extra="${esc(JSON.stringify({ topic: q.topic || '', explanation: q.explanation || '', source: q.source || '' }))}">
+      <div class="qe-meta"><label>Difficulty <select class="qe-level">${['', 'Easy', 'Medium', 'Difficult'].map(l =>
+        `<option value="${l}"${(q.difficulty || '') === l ? ' selected' : ''}>${l || '—'}</option>`).join('')}</select></label>
+        ${q.topic ? `<span class="q-topic">${esc(q.topic)}</span>` : ''}</div>
       <textarea class="qe-q" rows="2" placeholder="Question">${esc(q.question || '')}</textarea>
+      ${q.explanation ? `<div class="muted qe-expl">Explanation: ${esc(q.explanation)}</div>` : ''}
       ${['A', 'B', 'C', 'D'].map((l, k) => { const c = (q.choices || [])[k] || {};
         return `<label class="qe-choice"><input type="radio" value="${l}" ${q.answer === l ? 'checked' : ''} title="Correct answer">
           <b>${l}</b> <input class="qe-c" data-letter="${l}" value="${esc(c.text || '')}" placeholder="${k < 2 ? 'Answer ' + l : 'Answer ' + l + ' (optional)'}"></label>`; }).join('')}
@@ -1115,6 +1151,8 @@ function quizEditorRead(box) {
     question: r.querySelector('.qe-q').value,
     choices: [...r.querySelectorAll('.qe-c')].map(i => i.value),
     answer: (r.querySelector('input[type=radio]:checked') || {}).value || '',
+    difficulty: r.querySelector('.qe-level').value,
+    ...JSON.parse(r.dataset.extra || '{}'),
   }));
 }
 document.addEventListener('click', e => {
@@ -1137,15 +1175,88 @@ $('#quizOwnSave').onclick = async () => {
 $('#manageQuiz').onclick = async () => {
   try {
     const d = await orgApi('adminGetQuiz');
-    quizEditor($('#quizAdminEditor'), d.questions);
+    quizEditor($('#quizAdminEditor'), d.questions); quizAdminCounts();
     show('quizAdmin'); msg('');
   } catch (e) { msg(e.message, true); }
 };
 $('#quizAdminAdd').onclick = () => quizEditorAdd($('#quizAdminEditor'));
+/** "54 questions: 18 Easy, 19 Medium, 17 Difficult" under the Manage quiz import box. */
+function quizAdminCounts() {
+  const qs = quizEditorRead($('#quizAdminEditor')).filter(q => q.question.trim());
+  const n = l => qs.filter(q => q.difficulty === l).length, none = qs.filter(q => !q.difficulty).length;
+  $('#quizAdminCounts').textContent = qs.length ? `${qs.length} question(s): ${QUIZ_LEVELS.map(l => `${n(l)} ${l}`).join(', ')}` +
+    (none ? `, ${none} with no difficulty` : '') : '';
+}
+$('#quizAdminEditor').addEventListener('change', e => { if (e.target.matches('.qe-level')) quizAdminCounts(); });
+
+// --- Quiz import: the committee's sheet (pasted cells or CSV) → fill the editor for review (not saved yet) ---
+const QUIZ_HEADERS = [
+  ['no',          /^(no|#|number|q|q ?no|question ?(no|number|#))$/],
+  ['question',    /^(question|question text|q text)$/],
+  ['A',           /^(a|choice ?a|option ?a|answer ?a)$/],
+  ['B',           /^(b|choice ?b|option ?b|answer ?b)$/],
+  ['C',           /^(c|choice ?c|option ?c|answer ?c)$/],
+  ['D',           /^(d|choice ?d|option ?d|answer ?d)$/],
+  ['correct',     /^(correct|correct ?answer|correct ?letter|answer|key|right ?answer)$/],
+  ['difficulty',  /^(difficulty|level|difficulty ?level)$/],
+  ['topic',       /^(topic|category|subject|theme)$/],
+  ['explanation', /^(explanation|explain|why|notes?|rationale)$/],
+  ['source',      /^(source|source ?page|reference|ref)$/],
+];
+function quizHeaderMap(row) {
+  const map = {};
+  row.map(h => h.toLowerCase().replace(/[^a-z0-9# ]/g, '').replace(/\s+/g, ' ').trim()).forEach((h, i) => {
+    const hit = QUIZ_HEADERS.find(([f, re]) => map[f] === undefined && re.test(h));
+    if (hit) map[hit[0]] = i;
+  });
+  return map;
+}
+function quizFromRows(rows) {
+  const h = rows.slice(0, 15).findIndex(r => { const m = quizHeaderMap(r); return m.question !== undefined && m.A !== undefined && m.B !== undefined; });
+  if (h < 0) return null;
+  const map = quizHeaderMap(rows[h]);
+  const get = (r, f) => map[f] !== undefined ? String(r[map[f]] || '').replace(/\s+/g, ' ').trim() : '';
+  return rows.slice(h + 1).map(r => {
+    const choices = ['A', 'B', 'C', 'D'].map(l => get(r, l));
+    let answer = get(r, 'correct').toUpperCase().replace(/^\(?([A-D])[).:]?$/, '$1');
+    if (!/^[A-D]$/.test(answer)) {                       // the right answer written out: find its letter
+      const k = choices.findIndex(c => c && c.toLowerCase() === get(r, 'correct').toLowerCase());
+      answer = k >= 0 ? 'ABCD'[k] : '';
+    }
+    const lv = get(r, 'difficulty').toLowerCase();
+    const difficulty = /^(easy|e|1)/.test(lv) ? 'Easy' : /^(med|m|2|inter|mod)/.test(lv) ? 'Medium'
+      : /^(diff|hard|d|h|3|adv|exp)/.test(lv) ? 'Difficult' : '';
+    return { question: get(r, 'question'), choices: choices.map(text => ({ text })), answer, difficulty,
+             topic: get(r, 'topic'), explanation: get(r, 'explanation'), source: get(r, 'source') };
+  }).filter(q => q.question);
+}
+$('#quizImportBtn').onclick = async () => {
+  const f = $('#quizImportFile').files[0];
+  const text = f ? await f.text() : $('#quizImportText').value;
+  if (!text.trim()) return msg('Paste some cells or choose a CSV file first', true);
+  const found = quizFromRows(parseDelimited(text));
+  if (!found) return msg('No header row found — the sheet needs at least Question, A and B columns.', true);
+  if (!found.length) return msg('No questions found under the header row.', true);
+  const box = $('#quizAdminEditor');
+  const old = quizEditorRead(box).filter(q => q.question.trim());
+  // Same wording as a question already in the quiz → keep its questionId, so its national tally carries on.
+  const key = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const ids = new Map(old.map(q => [key(q.question), q.questionId]));
+  found.forEach(q => { q.questionId = ids.get(key(q.question)); });
+  const kept = $('#quizImportReplace').checked ? [] : old.filter(q => !found.some(n => key(n.question) === key(q.question)))
+    .map(q => Object.assign({}, q, { choices: q.choices.map(text => ({ text })) }));
+  quizEditor(box, kept.concat(found));
+  box.querySelectorAll('.quiz-edit').forEach((r, i) => { if (i >= kept.length) r.classList.add('imported'); });
+  quizAdminCounts();
+  const noAnswer = found.filter(q => !q.answer).length;
+  $('#quizImportText').value = ''; $('#quizImportFile').value = ''; $('#quizImport').open = false;
+  msg(`${found.length} question(s) filled in. Check them, then press Save quiz.` +
+    (noAnswer ? ` ${noAnswer} have no correct answer ticked yet — Save will point them out.` : ''), !!noAnswer);
+};
 $('#quizAdminSave').onclick = async () => {
   try {
     const d = await orgApi('adminSaveQuiz', { questions: quizEditorRead($('#quizAdminEditor')) });
-    quizEditor($('#quizAdminEditor'), d.questions);
+    quizEditor($('#quizAdminEditor'), d.questions); quizAdminCounts();
     msg(`Quiz saved: ${d.saved} question(s). Chapters see them next time they open a tasting.`);
   } catch (e) { msg(e.message, true); }
 };
@@ -1175,6 +1286,7 @@ function renderGrid(extraRows = 0) {
   const w = current.wines;
   const head = `<tr><th>Taster</th><th title="AWS Certified Wine Judge">Judge</th>${w.map(x => `<th class="wine-id">${esc(x.id)}</th>`).join('')}</tr>
     <tr class="count-row"><td>Scored</td><td></td>${w.map(x => `<td data-count="${esc(x.id)}"></td>`).join('')}</tr>`;
+  closeConditionPicker();   // its button is about to be replaced
   $('#grid').innerHTML = head + current.tasters.map(gridRow).join('') + Array(extraRows || (current.tasters.length ? 0 : 5)).fill(null).map(gridRow).join('');
   gridDirty = false;
   renderCount();
@@ -1200,7 +1312,7 @@ function renderCount() {
 // Never redraw the grid while the organizer is typing in it (would lose their entries).
 let gridDirty = false;
 $('#grid').addEventListener('input', () => { validateGrid(); if (!gridDirty) { gridDirty = true; renderCount(); } });
-$('#grid').addEventListener('change', e => { if (e.target.matches('select.cond') && !gridDirty) { gridDirty = true; renderCount(); } });
+$('#grid').addEventListener('change', e => { if (e.target.matches('button.cond') && !gridDirty) { gridDirty = true; renderCount(); } });
 
 function validateGrid() {
   const min = current.scoreMin ?? 0, max = current.scoreMax ?? 20;
@@ -1219,7 +1331,7 @@ setInterval(async () => {
     current.tasters = d.tasters;
     current.currentPosition = d.currentPosition;
     current.revealed = d.revealed;
-    const typing = $('#grid').contains(document.activeElement);
+    const typing = $('#grid').contains(document.activeElement) || (condPop && $('#grid').contains(condBtn));
     if (gridDirty || typing) renderCount(); else renderGrid();
     if ($('#stats').innerHTML) loadStats(true);
   } catch {}

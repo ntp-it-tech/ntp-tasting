@@ -49,8 +49,8 @@ function chapterStats_(eventId) {
     const judge = summarize_(forWine.filter(s => judges.has(s.tasterId)).map(s => Number(s.score)));
     // Faults reported (everyone, judges included): { Corked: 2, VA: 1 }. Sound / blank isn't counted.
     const faults = {};
-    forWine.forEach(s => { const c = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
-                           if (c !== CONFIG.CONDITIONS[0]) faults[c] = (faults[c] || 0) + 1; });
+    // A score marked with two faults counts once for each.
+    forWine.forEach(s => conditionList_(s.condition).forEach(c => faults[c] = (faults[c] || 0) + 1));
     return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st, { judge, faults });
   });
   // Rank by mean, highest first

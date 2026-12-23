@@ -199,7 +199,7 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
           <tr><td class="lbl">Place:</td><td class="line">${h(chapterName)}</td><td class="lbl">Theme:</td><td class="line">${h(CONFIG.SCORE_SHEET_THEME)}</td></tr>
         </table>
       </td>
-      <td class="faults"><div class="fh">Fault? Write letter in the red box</div><table>${faultGrid.join('')}</table></td>
+      <td class="faults"><div class="fh">Fault? Write letter(s) in the red box</div><table>${faultGrid.join('')}</table></td>
     </tr></table>`;
   const colHead = `<tr><th class="n"></th><th class="wine">Wine</th><th class="price">Price</th>
     <th>Appearance<br><br>3 Max</th><th>Aroma /<br>Bouquet<br>6 Max</th><th>Taste /<br>Texture<br>6 Max</th>
@@ -239,7 +239,7 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
       .grid .wine { width: 2.5in; } .grid td.wine { vertical-align: middle; font-weight: bold; font-size: 14pt; color: #601B38; padding-left: 10px; }
       .grid .price { width: 0.6in; }
       .grid td.total { text-align: right; vertical-align: bottom; padding: 0 6px 5px 0; }
-      .box { display: inline-block; width: 0.26in; height: 0.24in; border: 1.5px solid #C00000; margin-right: 4px; }
+      .box { display: inline-block; width: 0.42in; height: 0.24in; border: 1.5px solid #C00000; margin-right: 4px; }
       .pg { text-align: right; font-size: 8pt; color: #555; margin-top: 3px; }
     </style></head><body>${pages}</body></html>`;
   return Utilities.newBlob(html, 'text/html', 'sheet.html').getAs(MimeType.PDF);

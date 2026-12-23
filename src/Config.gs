@@ -32,7 +32,8 @@ const CONFIG = {
   SCORE_MIN: 0,
   SCORE_MAX: 20,
 
-  // Wine condition, picked per taster per wine (phone dropdown + organizer grid). First = default.
+  // Wine condition, picked per taster per wine (phone + organizer grid; several faults allowed, stored
+  // as "Oxidized, VA"). First = default (no fault).
   // Keep in sync with WINE_CONDITIONS in docs/js/api.js.
   CONDITIONS: ['Sound', 'Corked', 'Oxidized', 'VA', 'Reduced', 'Brett', 'Heat Damaged', 'Other'],
 
@@ -87,7 +88,8 @@ const SHEETS = {
   Orders:        ['orderId', 'orderName', 'orderedAt', 'email', 'customerName', 'chapterId', 'matchedBy',
                   'wines', 'otherItems', 'discountCodes', 'note', 'receivedAt'],
   // Theme quiz (Quiz.gs). eventId empty = national question for the season; else that tasting's own extra.
-  QuizQuestions: ['questionId', 'eventId', 'position', 'question', 'choiceA', 'choiceB', 'choiceC', 'choiceD', 'answer'],
+  QuizQuestions: ['questionId', 'eventId', 'position', 'question', 'choiceA', 'choiceB', 'choiceC', 'choiceD', 'answer',
+                  'difficulty', 'topic', 'explanation', 'source'],
   QuizAnswers:   ['eventId', 'questionId', 'tasterId', 'choice', 'timestamp'],
 };
 

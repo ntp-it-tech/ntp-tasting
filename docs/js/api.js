@@ -117,15 +117,75 @@ function medalBadge(medal, avg) {
 // Wine condition per taster per wine. First = default. Keep in sync with CONFIG.CONDITIONS in src/Config.gs.
 const WINE_CONDITIONS = ['Sound', 'Corked', 'Oxidized', 'VA', 'Reduced', 'Brett', 'Heat Damaged', 'Other'];
 
-/** <select> of wine conditions. Anything other than Sound is highlighted (class "faulty"). */
-function conditionSelect(wineId, value, extra = '') {
-  const v = WINE_CONDITIONS.includes(value) ? value : WINE_CONDITIONS[0];
-  return `<select class="cond${v !== WINE_CONDITIONS[0] ? ' faulty' : ''}" data-cond="${esc(wineId)}" title="Wine condition" ${extra}>` +
-    WINE_CONDITIONS.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('') + '</select>';
+/** A condition value ("Oxidized, VA", "corked", '') → list of faults in WINE_CONDITIONS order; [] = Sound. */
+function conditionList(value) {
+  const parts = String(value || '').split(/[,;+\/]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  return WINE_CONDITIONS.slice(1).filter(c => parts.includes(c.toLowerCase()));
 }
-document.addEventListener('change', e => {
-  if (e.target.matches && e.target.matches('select.cond')) e.target.classList.toggle('faulty', e.target.value !== WINE_CONDITIONS[0]);
+function conditionValue(list) { return list.length ? list.join(', ') : WINE_CONDITIONS[0]; }
+function conditionLabel(list) { return !list.length ? WINE_CONDITIONS[0] : list.length === 1 ? list[0] : `${list[0]} +${list.length - 1}`; }
+
+/** Wine-condition picker: a small button (value = "Sound" or "Oxidized, VA") that opens a checklist of faults.
+ *  Read it like a select (el.value); it fires a bubbling "change" when the faults change. */
+function conditionSelect(wineId, value, extra = '') {
+  const list = conditionList(value);
+  return `<button type="button" class="cond${list.length ? ' faulty' : ''}" data-cond="${esc(wineId)}" value="${esc(conditionValue(list))}"
+    title="Wine condition: ${esc(conditionValue(list))}" aria-haspopup="true" ${extra}>${esc(conditionLabel(list))} ▾</button>`;
+}
+function setCondition(btn, list) {
+  btn.value = conditionValue(list);
+  btn.textContent = conditionLabel(list) + ' ▾';
+  btn.title = 'Wine condition: ' + btn.value;
+  btn.classList.toggle('faulty', list.length > 0);
+  btn.dispatchEvent(new Event('change', { bubbles: true }));
+}
+let condPop = null, condBtn = null;
+function closeConditionPicker() {
+  if (condPop) condPop.remove();
+  condPop = null;
+  if (condBtn) condBtn.setAttribute('aria-expanded', 'false');
+  condBtn = null;
+}
+function openConditionPicker(btn) {
+  closeConditionPicker();
+  condBtn = btn;
+  btn.setAttribute('aria-expanded', 'true');
+  const sel = conditionList(btn.value);
+  condPop = document.createElement('div');
+  condPop.className = 'cond-pop';
+  condPop.setAttribute('role', 'dialog');
+  condPop.setAttribute('aria-label', 'Wine condition ' + btn.dataset.cond);
+  condPop.innerHTML = `<div class="cp-head">${esc(btn.dataset.cond)}: tick every fault</div>` +
+    WINE_CONDITIONS.slice(1).map(c => `<label><input type="checkbox" value="${esc(c)}"${sel.includes(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('') +
+    `<div class="cp-btns"><button type="button" class="secondary small" data-cp="sound">Sound (no fault)</button>
+      <button type="button" class="small" data-cp="done">Done</button></div>`;
+  document.body.appendChild(condPop);
+  const r = btn.getBoundingClientRect(), w = condPop.offsetWidth, h = condPop.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  const top = r.bottom + h + 8 > window.innerHeight && r.top - h - 4 > 0 ? r.top - h - 4 : r.bottom + 4;
+  condPop.style.left = (left + window.scrollX) + 'px';
+  condPop.style.top = (top + window.scrollY) + 'px';
+  condPop.addEventListener('change', () =>
+    setCondition(btn, [...condPop.querySelectorAll('input:checked')].map(i => i.value)));
+  condPop.addEventListener('click', e => {
+    const act = e.target.closest('[data-cp]');
+    if (!act) return;
+    if (act.dataset.cp === 'sound') setCondition(btn, []);
+    closeConditionPicker();
+    btn.focus();
+  });
+  const first = condPop.querySelector('input');
+  if (first) first.focus();
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('button.cond');
+  if (btn) { if (btn === condBtn) closeConditionPicker(); else if (!btn.disabled) openConditionPicker(btn); return; }
+  if (condPop && !condPop.contains(e.target)) closeConditionPicker();
 });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && condPop) { const b = condBtn; closeConditionPicker(); if (b) b.focus(); }
+});
+window.addEventListener('resize', closeConditionPicker);
 
 /** Fault counts → "Corked 2, VA 1" (or '–'). */
 function faultText(faults) {

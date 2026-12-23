@@ -118,6 +118,7 @@ function renderScores() {
   $('#nowCard').hidden = !cur;
   if (cur && currentWine()) $('#nowId').textContent = currentWine().id;
   const visible = cur ? state.wines.filter(w => w.position <= cur) : state.wines;
+  closeConditionPicker();
   $('#wineList').innerHTML = visible.map(w => `
     <div class="wine-score${cur && w.position === cur ? ' current' : ''}">
       <div class="pos">${esc(w.id)}</div>
@@ -196,7 +197,7 @@ function applyStatus(status) {
   const closed = status !== 'open';
   const cw = currentWine();
   const shown = state.revealed || [];
-  document.querySelectorAll('#wineList input, #wineList select').forEach(i => {
+  document.querySelectorAll('#wineList input, #wineList button.cond').forEach(i => {
     const id = i.dataset.wine || i.dataset.cond;
     i.disabled = closed || (cw && id !== cw.id) || shown.includes(id);
   });

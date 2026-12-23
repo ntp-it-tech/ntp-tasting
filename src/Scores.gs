@@ -8,7 +8,7 @@ function validScore_(v) {
   return v !== '' && v !== null && !isNaN(n) && n >= CONFIG.SCORE_MIN && n <= CONFIG.SCORE_MAX;
 }
 
-/** p.tasterId, p.scores = { NTPA: 17, NTPC: 15.5, ... }, p.conditions = { NTPA: 'Corked', ... } (optional) */
+/** p.tasterId, p.scores = { NTPA: 17, NTPC: 15.5, ... }, p.conditions = { NTPA: 'Corked', NTPB: 'Oxidized, VA', ... } (optional; several faults allowed) */
 function submitScores(p, ctx) {
   const ev = ctx.taster.event;
   if (ev.status !== CONFIG.STATUS.OPEN) throw new AppError('Scoring is closed');
@@ -79,8 +79,16 @@ function saveScores_(eventId, rows, source) {
   return { saved: toWrite.length };
 }
 
-/** A condition from the list (case-insensitive), else the default (Sound). */
+/** Faults in a condition value, in CONFIG.CONDITIONS order: "oxidized, VA" or ['VA','Oxidized'] → ['Oxidized','VA'].
+ *  Sound, blanks and unknown words are dropped; [] means Sound. A taster may mark several faults. */
+function conditionList_(v) {
+  const parts = (Array.isArray(v) ? v : String(v || '').split(/[,;+\/]/))
+    .map(x => String(x).trim().toLowerCase()).filter(Boolean);
+  return CONFIG.CONDITIONS.slice(1).filter(c => parts.includes(c.toLowerCase()));
+}
+
+/** The stored condition: "Sound", or the faults joined ("Oxidized, VA"). */
 function cleanCondition_(v) {
-  const c = String(v || '').trim().toLowerCase();
-  return CONFIG.CONDITIONS.find(x => x.toLowerCase() === c) || CONFIG.CONDITIONS[0];
+  const list = conditionList_(v);
+  return list.length ? list.join(', ') : CONFIG.CONDITIONS[0];
 }

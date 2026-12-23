@@ -122,7 +122,7 @@ try {
   r = await T(bob, { NTPC: 14, NTPA: 25, NTPF: 16, NTPL: 17.5 });
   check('Bob: out-of-range score (25) ignored', r.saved === 3, JSON.stringify(r));
   await T(bob, { NTPA: 13 }, { NTPA: 'oxidized' });
-  await T(jo, { NTPC: 19, NTPA: 18, NTPF: 17, NTPL: 16 });
+  await T(jo, { NTPC: 19, NTPA: 18, NTPF: 17, NTPL: 16 }, { NTPF: ['Brett'] });   // list form too
   await T(ann, { NTPC: 13 });   // change of mind: replaces 12
   await expectError('all-invalid submission refused', () => T(ann, { NTPC: 'abc' }), /No valid/i);
   r = await call('getResults', { ...access, tasterId: ann.tasterId });
@@ -153,7 +153,7 @@ try {
 
   console.log('\n6. Paper scores in the organizer grid');
   r = await org('enterScores', { eventId: ev.eventId, rows: [
-    { displayName: 'Carol (paper)', scores: { NTPC: 15, NTPA: 16, NTPF: 11, NTPL: 17 }, conditions: { NTPF: 'Brett' } },
+    { displayName: 'Carol (paper)', scores: { NTPC: 15, NTPA: 16, NTPF: 11, NTPL: 17 }, conditions: { NTPF: 'brett; va, Sound' } },   // several faults, any order/case
     { displayName: 'Dan (paper judge)', isJudge: true, scores: { NTPC: 17, NTPA: 17, NTPF: 15, NTPL: 19 } },
     { tasterId: bob.tasterId, scores: { NTPF: 16.5 } },
   ] });
@@ -161,7 +161,8 @@ try {
   adm = await org('getEventAdmin', { eventId: ev.eventId });
   check('5 tasters in grid', adm.tasters.length === 5, adm.tasters.map(t => t.displayName).join(', '));
   check('judge flags (Jo, Dan)', adm.tasters.filter(t => t.isJudge).map(t => t.displayName).sort().join() === 'Dan (paper judge),Judge Jo');
-  check('grid shows conditions', adm.tasters.find(t => t.displayName.startsWith('Carol')).conditions.NTPF === 'Brett');
+  check('several faults stored in list order (VA, Brett)', adm.tasters.find(t => t.displayName.startsWith('Carol')).conditions.NTPF === 'VA, Brett',
+    adm.tasters.find(t => t.displayName.startsWith('Carol')).conditions.NTPF);
 
   console.log('\n7. Chapter stats (non-judges only, judges separate)');
   const S = { // final expected scores
@@ -177,7 +178,7 @@ try {
     check(`${w.id}: judge stats`, w.judge.n === 2 && near(w.judge.mean, j.mean) && w.judge.medal === j.medal, `got ${w.judge.n} ${w.judge.mean} ${w.judge.medal}; want ${j.mean} ${j.medal}`);
   }
   const byId = Object.fromEntries(P.chapter.wines.map(w => [w.id, w]));
-  check('faults counted (NTPA Corked+Oxidized, NTPF Brett)', byId.NTPA.faults.Corked === 1 && byId.NTPA.faults.Oxidized === 1 && byId.NTPF.faults.Brett === 1 && !Object.keys(byId.NTPC.faults).length, JSON.stringify(P.chapter.wines.map(w => [w.id, w.faults])));
+  check('faults counted, each fault once (NTPA Corked+Oxidized, NTPF Brett 2 + VA 1)', byId.NTPA.faults.Corked === 1 && byId.NTPA.faults.Oxidized === 1 && byId.NTPF.faults.Brett === 2 && byId.NTPF.faults.VA === 1 && !Object.keys(byId.NTPC.faults).length, JSON.stringify(P.chapter.wines.map(w => [w.id, w.faults])));
   const rankOrder = P.chapter.wines.slice().sort((a, b) => a.rank - b.rank).map(w => w.id).join();
   check('rank by taster average (NTPL, NTPA, NTPF, NTPC)', rankOrder === 'NTPL,NTPA,NTPF,NTPC', rankOrder);
 
@@ -195,9 +196,14 @@ try {
   console.log('\n9. Theme quiz');
   await expectError('quiz question without a correct answer refused', () => org('saveEventQuiz', { eventId: ev.eventId,
     questions: [{ question: 'Q?', choices: ['a', 'b'], answer: '' }] }), /correct/i);
-  let qz = await org('saveEventQuiz', { eventId: ev.eventId, questions: [{ question: 'Which grape is the theme?', choices: ['Syrah', 'Grenache', 'Mourvèdre', ''], answer: 'B' }] });
+  await expectError('quiz difficulty other than Easy/Medium/Difficult refused', () => org('saveEventQuiz', { eventId: ev.eventId,
+    questions: [{ question: 'Q?', choices: ['a', 'b'], answer: 'A', difficulty: 'Impossible' }] }), /difficulty/i);
+  let qz = await org('saveEventQuiz', { eventId: ev.eventId, questions: [{ question: 'Which grape is the theme?', choices: ['Syrah', 'Grenache', 'Mourvèdre', ''], answer: 'B',
+    difficulty: 'hard', topic: 'Garnacha', explanation: 'Grenache is the French name.' }] });
   const own = qz.questions.filter(q => q.own);
   check('own quiz question saved (3 choices, answer B)', own.length === 1 && own[0].choices.length === 3 && own[0].answer === 'B', JSON.stringify(own));
+  check('difficulty "hard" saved as Difficult, with topic and explanation', own[0].difficulty === 'Difficult' && own[0].topic === 'Garnacha' &&
+    own[0].explanation === 'Grenache is the French name.', JSON.stringify(own[0]));
   const qid = own[0].questionId;
   const Q = (action, who, extra = {}) => call(action, { ...access, tasterId: who.tasterId, ...extra });
   check('no quiz on phones until asked', (await Q('getQuiz', ann)).live === null);
@@ -206,7 +212,7 @@ try {
   await expectError('no phone answers in room mode', () => Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' }), /finished/i);
   await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'phones' });
   let lv = (await Q('getQuiz', ann)).live;
-  check('phones get the question, not the answer', lv.question && lv.choices.length === 3 && lv.answer === undefined && !('tally' in lv), JSON.stringify(lv));
+  check('phones get the question, not the answer', lv.question && lv.choices.length === 3 && lv.answer === undefined && lv.explanation === undefined && !('tally' in lv), JSON.stringify(lv));
   check('results poll carries the quiz key', !!(await Q('getResults', bob)).quiz);
   await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'A' });
   await Q('submitQuizAnswer', ann, { questionId: qid, choice: 'B' });   // changed her mind

@@ -3,7 +3,9 @@
  *
  * Questions: national ones (QuizQuestions.eventId empty; the admin enters them once a season on Manage quiz)
  * plus a tasting's own extras (eventId = that tasting; the organizer adds them on the tasting page).
- * Each question has 2–4 choices (A–D) and one correct letter.
+ * Each question has 2–4 choices (A–D) and one correct letter, plus optional difficulty (Easy / Medium / Difficult —
+ * the organizer filters the quiz card by level), topic, explanation and source (from the committee's quiz sheet,
+ * imported on Manage quiz; organizer page only, never sent to phones).
  *
  * At the event the organizer runs one question at a time (Events.quizQuestionId / quizState / quizMode):
  *   mode 'room'   — question on the projector, people answer aloud; phones just say "look at the screen"
@@ -13,12 +15,24 @@
  */
 
 const QUIZ_LETTERS = ['A', 'B', 'C', 'D'];
+const QUIZ_LEVELS = ['Easy', 'Medium', 'Difficult'];
+
+/** 'easy' / 'Hard' / 'difficult ' → Easy | Medium | Difficult; anything else → ''. */
+function quizLevel_(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return '';
+  if (/^(easy|e|1|beginner)/.test(s)) return 'Easy';
+  if (/^(medium|med|m|2|intermediate|moderate)/.test(s)) return 'Medium';
+  if (/^(difficult|hard|d|h|3|advanced|expert)/.test(s)) return 'Difficult';
+  return null;
+}
 
 /** Questions as the page uses them. own = this tasting's extra (editable by its organizer). */
 function quizQuestion_(r) {
   const choices = QUIZ_LETTERS.map(l => ({ letter: l, text: String(r['choice' + l] || '') })).filter(c => c.text);
   return { questionId: r.questionId, own: !!r.eventId, question: String(r.question || ''), choices,
-           answer: String(r.answer || '').toUpperCase() };
+           answer: String(r.answer || '').toUpperCase(), difficulty: quizLevel_(r.difficulty) || '',
+           topic: String(r.topic || ''), explanation: String(r.explanation || ''), source: String(r.source || '') };
 }
 
 /** National questions first (season order), then this tasting's own; labelled Q1, Q2, … */
@@ -46,8 +60,12 @@ function cleanQuiz_(list) {
       throw new AppError(`${n}: fill the answers in order (A, B, then C, D) with no gaps.`);
     const answer = String(q.answer || '').toUpperCase();
     if (!QUIZ_LETTERS.slice(0, filled).includes(answer)) throw new AppError(`${n}: pick which answer is correct.`);
+    const difficulty = quizLevel_(q.difficulty);
+    if (difficulty === null) throw new AppError(`${n}: difficulty must be Easy, Medium or Difficult (or empty).`);
     return { questionId: /^Q[\w-]+$/.test(q.questionId || '') ? q.questionId : 'Q' + randomToken_(10),
-             question, choiceA: choices[0], choiceB: choices[1], choiceC: choices[2], choiceD: choices[3], answer };
+             question, choiceA: choices[0], choiceB: choices[1], choiceC: choices[2], choiceD: choices[3], answer,
+             difficulty, topic: cleanText_(q.topic, 100), explanation: cleanText_(q.explanation, 1000),
+             source: cleanText_(q.source, 200) };
   }).filter(Boolean);
 }
 

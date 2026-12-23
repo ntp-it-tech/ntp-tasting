@@ -84,11 +84,18 @@ button.busy { opacity: .7; cursor: progress; pointer-events: none; }
 /* Keep messages in view on long pages */
 #msg:not(:empty) { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line); }
 
-/* Wine condition dropdowns */
-select.cond { width: auto; padding: 8px; font-size: 16px; }
-select.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00; font-weight: 600; }
+/* Wine condition pickers (button + checklist of faults, docs/js/api.js) */
+button.cond { width: auto; margin: 0; padding: 10px 10px; font-size: 16px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; }
+button.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00; font-weight: 600; }
+button.cond:disabled { opacity: .5; cursor: default; }
+.cond-pop { position: absolute; z-index: 1000; background: #fff; border: 1px solid #c77700; border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); min-width: 200px; }
+.cond-pop .cp-head { font-weight: 700; font-size: 14px; color: #7a4a00; margin-bottom: 4px; }
+.cond-pop label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 2px; font-weight: 400; font-size: 16px; cursor: pointer; }
+.cond-pop input[type=checkbox] { width: 20px; height: 20px; padding: 0; margin: 0; }
+.cond-pop .cp-btns { display: flex; gap: 8px; margin-top: 6px; }
+.cond-pop .cp-btns button { margin: 0; }
 #grid td.score-cell { white-space: nowrap; }
-#grid select.cond { display: block; width: 100%; margin-top: 3px; padding: 2px; font-size: 12px; border-radius: 4px; }
+#grid button.cond { display: block; width: 100%; margin-top: 3px; padding: 2px 3px; font-size: 12px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; }
 .fault { color: #7a4a00; font-weight: 600; }
 
 /* Columns kept in the code but hidden for now (n, SD, Rank) — remove this rule to show them again */
@@ -101,7 +108,7 @@ select.cond.faulty { background: #fff1d6; border-color: #c77700; color: #7a4a00;
 #grid .tname { width: 130px; padding: 6px; font-size: 15px; }
 #grid td.score-cell { width: 78px; }
 #grid td.score-cell input { width: 78px; padding: 5px 2px; font-size: 15px; }
-#grid select.cond { width: 78px; font-size: 11px; }
+#grid button.cond { width: 78px; font-size: 11px; }
 
 button.copied { background: #e3f3e3; border-color: #2e7d32; color: #1b5e20; }
 
@@ -208,3 +215,19 @@ body.read-only #wineOrder button,
 body.read-only #quizList button,
 body.read-only #quizLive button { display: none !important; }
 .admin-note { background: #fff4d6; border-left: 4px solid #e8a400; padding: 8px 12px; border-radius: 4px; }
+/* Theme quiz: difficulty levels */
+.quiz-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.quiz-levels button { margin: 0; }
+.quiz-levels .ql-n { opacity: .7; font-size: 14px; margin-left: 4px; }
+.q-level { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; margin-top: 4px; }
+.q-easy { background: #e3f3e6; color: #1f6b33; }
+.q-medium { background: #fff1d6; color: #8a5a00; }
+.q-difficult { background: #fbe1e6; color: #8e1b33; }
+.q-topic { font-size: 13px; color: var(--muted); font-weight: 600; }
+.q-topic::after { content: " ·"; }
+.qe-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.qe-meta label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.qe-meta select { width: auto; padding: 6px 8px; font-size: 15px; }
+.qe-meta .q-topic::after { content: none; }
+.qe-expl { font-size: 14px; margin: 4px 0; }
+.quiz-edit.imported { background: #fff8e1; }
