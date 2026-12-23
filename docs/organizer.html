@@ -169,10 +169,16 @@
 
     <div class="card run-only">
       <strong>Presentation</strong> <span class="muted">(your wines, in your tasting order)</span><br>
-      <button id="openPres">▶ Open presentation</button>
-      <p class="hint">Opens your Google Slides presentation in a new tab (no Google sign-in needed). The first time takes up to a minute; after that it opens at once, until you change the wines.
-        Drag that tab to the projector screen and click <b>Slideshow</b> (top right). Arrow keys or a clicker move the slides; Esc ends the show.
-        The presentation reveals the wines — keep this organizer page off the projector while you set up. Don't share the presentation link with tasters.</p>
+      <div class="pres-row">
+        <button id="openPres">▶ Open presentation</button>
+        <span class="pres-note">This presentation is view only. To change it for your chapter, open it and click <b>File → Download → Microsoft PowerPoint</b>, then open the downloaded file.</span>
+      </div>
+      <p class="hint lines">Opens your Google Slides presentation in a new tab (no Google sign-in needed).<br>
+        The first time takes up to a minute; after that it opens at once, until you change the wines.<br>
+        Drag that tab to the projector screen and click <b>Slideshow</b> (top right).<br>
+        Arrow keys or a clicker move the slides; Esc ends the show.<br>
+        The presentation reveals the wines, so keep this organizer page off the projector while you set up.<br>
+        Don't share the presentation link with tasters.</p>
     </div>
 
     <div class="card run-only">
@@ -214,7 +220,7 @@
 
       <div id="paceBox" class="run-only" style="margin-top:14px">
         <div id="paceAll">
-          <span class="muted">Tasters can score all wines at once. (New tastings start with one wine at a time.)</span><br>
+          <span class="muted">Tasters can score all wines at once. (Open scoring always starts with one wine at a time.)</span><br>
           <button class="secondary" id="paceOne">Score one wine at a time</button>
           <p class="hint" id="paceHint" hidden></p>
         </div>
@@ -258,6 +264,7 @@
         <b>Send to phones</b>: everyone taps an answer on their phone, and you see the chapter's tally.
         Pick a level to see only those questions, then ask as many as you like.</p>
       <div id="quizLive" class="quiz-live" hidden></div>
+      <div id="quizTotal" class="quiz-total" hidden></div>
       <div id="quizLevels" class="quiz-levels" role="group" aria-label="Question level"></div>
       <div id="quizList"></div>
       <details class="quiz-own run-only" id="quizOwn">
@@ -277,6 +284,19 @@
         <div class="quiz-bar">
           <button id="qoAnswer">Show answer</button>
           <button class="secondary" id="qoClose">Close (Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="boardOverlay" class="quiz-overlay" hidden>
+      <div class="quiz-screen">
+        <div class="quiz-label">Theme quiz</div>
+        <h2>Leaderboard</h2>
+        <div id="boList" class="board-list"></div>
+        <p class="quiz-foot" id="boFoot"></p>
+        <div class="quiz-bar">
+          <button class="secondary" id="boRefresh">Refresh</button>
+          <button class="secondary" id="boClose">Close (Esc)</button>
         </div>
       </div>
     </div>
@@ -811,7 +831,8 @@ async function openEvent(eventId) {
 document.querySelectorAll('[data-status]').forEach(b => b.onclick = async () => {
   if (b.dataset.status === 'revealed' && !confirm('Reveal all scores to tasters now?')) return;
   try { const d = await orgApi('setStatus', { eventId: current.eventId, status: b.dataset.status });
-        current.status = d.status; renderStatus(); renderCount(); loadStats(true); msg('Status: ' + d.status); }
+        current.status = d.status; current.currentPosition = d.currentPosition; renderStatus(); renderPace(); renderCount(); loadStats(true);
+        msg('Status: ' + d.status + (d.status === 'open' && d.currentPosition === 1 && !$('#paceOneBox').hidden ? ' — one wine at a time' : '')); }
   catch (e) { msg(e.message, true); }
 });
 $('#copyLink').onclick = async () => {
@@ -1031,6 +1052,16 @@ async function loadQuiz(quiet) {
     quiz = d; renderQuiz();
   } catch (e) { if (!quiet) msg(e.message, true); }
 }
+let quizBoardOpen = false;   // leaderboard fold survives the 4 s refresh
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.quiz-board')) quizBoardOpen = e.target.open; }, true);
+/** "Mixed": national questions dealt Easy, Medium, Difficult, Easy, … (each level in its own order);
+ *  questions with no level next, your own questions last. */
+function mixQuestions(qs) {
+  const nat = qs.filter(q => !q.own), piles = QUIZ_LEVELS.map(l => nat.filter(q => q.difficulty === l));
+  const out = [];
+  for (let i = 0; piles.some(p => i < p.length); i++) piles.forEach(p => { if (i < p.length) out.push(p[i]); });
+  return out.concat(nat.filter(q => !QUIZ_LEVELS.includes(q.difficulty)), qs.filter(q => q.own));
+}
 function liveQuestion() { return quiz && quiz.live && quiz.questions.find(q => q.questionId === quiz.live.questionId); }
 function pctText(t) { return t && t.n ? `${t.correct} of ${t.n} correct (${t.pct}%)` : 'no answers'; }
 
@@ -1047,6 +1078,16 @@ function renderQuiz() {
       ${shown ? '' : '<button data-qact="answer">Show answer</button>'}
       <button class="secondary" data-qact="end">End question</button>`;
   }
+  // Chapter points total: every correct phone answer earns its question's points
+  const tot = quiz.total;
+  $('#quizTotal').hidden = !(tot && tot.questions);
+  if (tot && tot.questions) $('#quizTotal').innerHTML = `Chapter quiz total: <b>${tot.points} point${tot.points == 1 ? '' : 's'}</b>
+    <span class="muted">(${tot.correct} correct answer${tot.correct === 1 ? '' : 's'} on ${tot.questions} phone question${tot.questions === 1 ? '' : 's'})</span>
+    ${(quiz.tasters || []).length ? `<details class="quiz-board"${quizBoardOpen ? ' open' : ''}><summary>Taster leaderboard (${quiz.tasters.length})</summary>
+      <button class="secondary small" id="boardShow">Show leaderboard on projector</button>
+      <table><tr><th>#</th><th style="text-align:left">Taster</th><th>Points</th><th>Correct</th></tr>
+      ${quiz.tasters.map(s => `<tr${s.rank === 1 ? ' class="lead"' : ''}><td>${s.rank}</td><td style="text-align:left">${esc(s.name)}</td><td><b>${s.points}</b></td><td>${s.correct} of ${s.answered}</td></tr>`).join('')}
+      </table></details>` : ''}`;
   // Level buttons (only levels that have questions), then the questions of the chosen level.
   // Your own questions show at every level; the live question always shows.
   const counts = Object.fromEntries(QUIZ_LEVELS.map(l => [l, qs.filter(q => !q.own && q.difficulty === l).length]));
@@ -1054,9 +1095,10 @@ function renderQuiz() {
   if (quizLevel !== 'All' && !levels.includes(quizLevel)) quizLevel = 'All';
   $('#quizLevels').hidden = !levels.length;
   $('#quizLevels').innerHTML = levels.length ? ['All'].concat(levels).map(l =>
-      `<button class="small ${l === quizLevel ? '' : 'secondary'}" data-qlevel="${l}" aria-pressed="${l === quizLevel}">${l}
+      `<button class="small ${l === quizLevel ? '' : 'secondary'}" data-qlevel="${l}" aria-pressed="${l === quizLevel}">${l === 'All' ? 'Mixed' : l}
         <span class="ql-n">${l === 'All' ? qs.length : counts[l]}</span></button>`).join('') : '';
-  const shownQs = qs.filter(q => quizLevel === 'All' || q.own || q.difficulty === quizLevel || (lq && lq.questionId === q.questionId));
+  const shownQs = (quizLevel === 'All' ? mixQuestions(qs) : qs)
+    .filter(q => quizLevel === 'All' || q.own || q.difficulty === quizLevel || (lq && lq.questionId === q.questionId));
   $('#quizList').innerHTML = qs.length ? `<table class="quiz-table">${shownQs.map(q => `<tr${lq && lq.questionId === q.questionId ? ' class="is-live"' : ''}>
       <td><b>${esc(q.label)}</b>${q.own ? '<br><span class="muted">yours</span>' : ''}${q.difficulty ? `<br><span class="q-level q-${q.difficulty.toLowerCase()}">${q.difficulty}</span>` : ''}${q.points !== '' && q.points != null ? `<br><span class="q-pts">${q.points} pt${q.points == 1 ? '' : 's'}</span>` : ''}</td>
       <td style="text-align:left">${q.topic ? `<span class="q-topic">${esc(q.topic)}</span> ` : ''}${esc(q.question)}<div class="muted">${q.tally.n ? 'Chapter: ' + pctText(q.tally) : ''}${q.national ? ` · National: ${q.national.pct}% (${q.national.chapters} chapter${q.national.chapters === 1 ? '' : 's'})` : ''}</div></td>
@@ -1067,6 +1109,7 @@ function renderQuiz() {
   if ($('#quizOwnEditor').dataset.ready !== '1') quizEditor($('#quizOwnEditor'), qs.filter(q => q.own));
   // Projector view follows the live question
   if (!$('#quizOverlay').hidden) lq ? renderQuizScreen() : ($('#quizOverlay').hidden = true);
+  if (!$('#boardOverlay').hidden) renderBoardScreen();
   // Poll quickly while phones are answering
   clearInterval(quizTimer);
   if (lq && live.mode === 'phones' && live.state === 'ask') quizTimer = setInterval(() => { if (!document.hidden && !$('#event').hidden) loadQuiz(true); }, 4000);
@@ -1115,7 +1158,25 @@ $('#quizLive').addEventListener('click', e => {
 });
 $('#qoAnswer').onclick = () => { const lq = liveQuestion(); if (lq) quizSet({ questionId: lq.questionId, mode: quiz.live.mode, state: 'answer' }); };
 $('#qoClose').onclick = () => { $('#quizOverlay').hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#quizOverlay').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#quizOverlay').hidden = true; $('#boardOverlay').hidden = true; } });
+
+/** Projector leaderboard: top 10 tasters (ties share a place), medals for the first three places. */
+function renderBoardScreen() {
+  const list = (quiz && quiz.tasters) || [], tot = quiz && quiz.total;
+  const medal = r => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r;
+  $('#boList').innerHTML = list.length ? list.slice(0, 10).map(s => `<div class="board-row${s.rank === 1 ? ' lead' : ''}">
+      <span class="br-rank">${medal(s.rank)}</span><span class="br-name">${esc(s.name)}</span>
+      <span class="br-pts">${s.points} pt${s.points == 1 ? '' : 's'}</span></div>`).join('')
+    : '<div class="quiz-choice">No phone answers yet.</div>';
+  $('#boFoot').textContent = (list.length > 10 ? `Top 10 of ${list.length} tasters. ` : '') +
+    (tot && tot.questions ? `Chapter total: ${tot.points} point${tot.points == 1 ? '' : 's'} on ${tot.questions} question${tot.questions === 1 ? '' : 's'}.` : '');
+}
+$('#quizTotal').addEventListener('click', e => {
+  if (e.target.id !== 'boardShow') return;
+  $('#boardOverlay').hidden = false; renderBoardScreen(); loadQuiz(true);
+});
+$('#boRefresh').onclick = () => loadQuiz(true);
+$('#boClose').onclick = () => { $('#boardOverlay').hidden = true; };
 $('#quizRefresh').onclick = () => loadQuiz(false);
 
 /** Question editor rows (used for the admin's national quiz and an organizer's own questions). */

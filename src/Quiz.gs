@@ -11,7 +11,8 @@
  *   mode 'room'   — question on the projector, people answer aloud; phones just say "look at the screen"
  *   mode 'phones' — question on every phone, tasters tap A–D (they can change until the answer is shown)
  *   state 'ask' → 'answer' (correct answer + chapter tally shown) → ended (columns cleared)
- * Only a chapter tally per question is kept (QuizAnswers); nobody is ranked.
+ * Answers are kept per taster (QuizAnswers). The organizer sees the chapter's points total and a per-taster
+ * leaderboard (quizScores_: correct phone answers × each question's points); phones never get either.
  */
 
 const QUIZ_LETTERS = ['A', 'B', 'C', 'D'];
@@ -117,8 +118,37 @@ function getEventQuiz(p, ctx) {
     q.tally = quizTally_(q, answers.filter(a => a.questionId === q.questionId));
     if (!q.own && nat[q.questionId]) q.national = nat[q.questionId];
   });
-  const joined = findRows_('Tasters', t => t.eventId === ev.eventId).length;
-  return { questions, live: quizLive_(ev), joined };
+  const tasters = findRows_('Tasters', t => t.eventId === ev.eventId);
+  const sc = quizScores_(questions, answers, quizLive_(ev), tasters);
+  return { questions, live: quizLive_(ev), joined: tasters.length, total: sc.total, tasters: sc.tasters };
+}
+
+/**
+ * Quiz scores for the organizer (never sent to phones). Every correct phone answer earns its question's points.
+ * total = the room's sum { points, correct, questions } (grows with the number of tasters);
+ * tasters = per-taster leaderboard [{ tasterId, name, points, correct, answered, rank }], best first, ties share a rank.
+ * Questions asked of the room leave no answers and add nothing; the live question counts only once its answer is shown.
+ */
+function quizScores_(questions, answers, live, tasters) {
+  const r2 = n => Math.round(n * 100) / 100;
+  const byId = {}, names = Object.fromEntries(tasters.map(t => [t.tasterId, String(t.displayName || '')]));
+  let points = 0, correct = 0, asked = 0;
+  questions.forEach(q => {
+    if (live && live.questionId === q.questionId && live.state !== 'answer') return;
+    const qa = answers.filter(a => a.questionId === q.questionId);
+    if (!qa.length) return;
+    asked++;
+    const pts = typeof q.points === 'number' ? q.points : 0;
+    qa.forEach(a => {
+      const s = byId[a.tasterId] || (byId[a.tasterId] = { tasterId: a.tasterId, name: names[a.tasterId] || '(left)', points: 0, correct: 0, answered: 0 });
+      s.answered++;
+      if (String(a.choice).toUpperCase() === q.answer) { s.correct++; s.points += pts; correct++; points += pts; }
+    });
+  });
+  const list = Object.values(byId).map(s => Object.assign(s, { points: r2(s.points) }))
+    .sort((a, b) => b.points - a.points || b.correct - a.correct || a.name.localeCompare(b.name));
+  list.forEach((s, i) => { s.rank = i && s.points === list[i - 1].points ? list[i - 1].rank : i + 1; });
+  return { total: { points: r2(points), correct, questions: asked }, tasters: list };
 }
 
 function saveEventQuiz(p, ctx) {

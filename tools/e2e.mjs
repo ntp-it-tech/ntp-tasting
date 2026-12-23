@@ -102,7 +102,10 @@ try {
   check('wines saved in chosen order, bad ID dropped', adm.wines.map(w => w.id).join() === ORDER.join() && adm.wines.map(w => w.position).join() === '1,2,3,4', adm.wines.map(w => w.position + w.id).join(' '));
 
   console.log('\n3. Open scoring; tasters join');
-  await org('setStatus', { eventId: ev.eventId, status: 'open' });
+  await org('setCurrentWine', { eventId: ev.eventId, position: '' });   // organizer picked all at once before opening
+  const opened = await org('setStatus', { eventId: ev.eventId, status: 'open' });
+  check('Open scoring always starts one wine at a time', opened.currentPosition === 1 &&
+    (await org('getEventAdmin', { eventId: ev.eventId })).currentPosition === 1, JSON.stringify(opened));
   await expectError('wrong PIN refused', () => call('joinEvent', { ...access, pin: '0000' === String(ev.pin) ? '1111' : '0000', displayName: 'X' }), /PIN/i);
   await expectError('bad link refused', () => call('joinEvent', { ...access, t: 'nope', displayName: 'X' }), /not valid/i);
   await expectError('join needs a name', () => call('joinEvent', { ...access, displayName: '  ' }), /name/i);
@@ -222,9 +225,15 @@ try {
   await Q('submitQuizAnswer', jo, { questionId: qid, choice: 'B' });
   await expectError('answer not in the choices refused', () => Q('submitQuizAnswer', bob, { questionId: qid, choice: 'D' }), /Pick one/i);
   check('changed answer replaces the old one', (await Q('getQuiz', ann)).live.mine === 'B');
+  const early = (await org('getEventQuiz', { eventId: ev.eventId })).total;
+  check('chapter total waits until the answer is shown', early && early.questions === 0 && early.points === 0, JSON.stringify(early));
   qz = await org('setQuizLive', { eventId: ev.eventId, questionId: qid, mode: 'phones', state: 'answer' });
   const t = qz.questions.find(q => q.questionId === qid).tally;
   check('chapter tally: 3 answers, 2 correct (67%)', t.n === 3 && t.correct === 2 && t.pct === 67 && t.counts.C === 1, JSON.stringify(t));
+  check('chapter quiz total: 2 correct × 5 points = 10', qz.total && qz.total.points === 10 && qz.total.correct === 2 && qz.total.questions === 1, JSON.stringify(qz.total));
+  const board = (qz.tasters || []).map(s => `${s.rank}:${s.name}:${s.points}`).join(',');
+  check('taster leaderboard: Ann and Judge Jo 5 (joint 1st), Bob 0 (3rd)', board === '1:Ann:5,1:Judge Jo:5,3:Bob:0', board);
+  check('phones never get the leaderboard', !('tasters' in (await Q('getQuiz', ann)).live) && !('tasters' in await Q('getResults', ann)), '');
   lv = (await Q('getQuiz', bob)).live;
   check('after Show answer phones see answer + tally', lv.answer === 'B' && lv.tally.n === 3 && lv.mine === 'C', JSON.stringify(lv));
   await expectError('answers closed once shown', () => Q('submitQuizAnswer', bob, { questionId: qid, choice: 'B' }), /closed/i);

@@ -108,9 +108,15 @@ function setStatus(p, ctx) {
   const ev = requireRunEvent_(p.eventId, ctx);
   const allowed = Object.values(CONFIG.STATUS);
   if (!allowed.includes(p.status)) throw new AppError('Bad status');
-  withLock_(() => updateCell_('Events', ev, 'status', p.status));
+  // Opening scoring always starts one wine at a time (older tastings and ones switched to "all at once"
+  // included); the organizer can still press All wines at once afterwards. A position already set is kept.
+  const startOne = p.status === CONFIG.STATUS.OPEN && ev.status !== CONFIG.STATUS.OPEN && !currentPos_(ev);
+  withLock_(() => {
+    updateCell_('Events', ev, 'status', p.status);
+    if (startOne) updateCell_('Events', ev, 'currentPosition', 1);
+  });
   CacheService.getScriptCache().remove('chap:' + ev.eventId);
-  return { status: p.status };
+  return { status: p.status, currentPosition: startOne ? 1 : currentPos_(ev) };
 }
 
 /**
