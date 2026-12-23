@@ -205,7 +205,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - **Theme quiz** card (below Results): per question **Ask the room** (projector full screen, answers aloud; phones say "look at the screen") or **Send to phones** (tasters tap A–D, can change until the answer is shown). **Show answer** shows the correct answer + bar chart of the chapter's answers; **End question** clears it. Live state in `Events.quizQuestionId / quizState / quizMode` (`setQuizLive`).
 - Phones learn of a question from `getResults.quiz` (15 s poll), then poll `getQuiz` every 4 s while answers are open. `submitQuizAnswer` replaces a taster's answer (QuizAnswers).
 - Chapter tally only (no individual ranking). National % correct per national question = real chapters only (TEST… left out), cached 10 min (`quizNat`). Deleting a tasting deletes its quiz answers and own questions. Code: `src/Quiz.gs`.
-- New tabs/columns: run `setupMasterSheets` in each project after deploying (adds QuizQuestions, QuizAnswers, the three Events columns, and QuizQuestions' difficulty/topic/explanation/source; DEV done Dec 2026, PROD needs it once after the push).
+- New tabs/columns: run `setupMasterSheets` in each project after deploying (adds QuizQuestions, QuizAnswers, the three Events columns, and QuizQuestions' difficulty/topic/explanation/source; done on DEV and PROD Dec 2026).
 
 ## Master slide deck convention
 - Speaker notes tag every slide: `WINE: NTPA` (a wine may have several slides — e.g. "pause to judge", reveal, committee descriptors — kept together in deck order), `ALWAYS` (title, education, "time to taste", closing slides), or nothing (left out of kits).
