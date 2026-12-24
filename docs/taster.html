@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scoring on your phone — NTP tasting guide</title>
+<style>
+:root {
+  --bg: #faf7f5; --surface: #fff; --ink: #241a1d; --muted: #6f6064; --line: #e6dbdc;
+  --wine: #6d1a36; --soft: #f4e6ea; --amber-bg: #fff1d6; --amber: #7a4a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
+          --wine: #e58aa8; --soft: #3a2029; --amber-bg: #3a3018; --amber: #f4dc9a; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: #6d1a36; color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 22px; }
+header small { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+header h1 { margin: 6px 0 6px; font-size: 26px; line-height: 1.15; }
+header p { margin: 0; opacity: .92; }
+main { max-width: 620px; margin: 0 auto; padding: 8px 16px 40px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 14px; margin-top: 14px; }
+.step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 18px; }
+.num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--wine); color: var(--surface);
+       display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.step p, .step ul { margin: 6px 0; }
+.step ul { padding-left: 20px; }
+.step li { margin: 3px 0; }
+b.btn { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--wine); color: var(--surface); font-size: 14px; white-space: nowrap; }
+.pill { display: inline-block; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.pill.fault { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
+.tip { background: var(--soft); border-radius: 10px; padding: 8px 12px; font-size: 15px; margin-top: 10px; }
+.muted { color: var(--muted); font-size: 14px; }
+footer { text-align: center; margin-top: 24px; }
+footer a { color: var(--wine); }
+</style>
+</head>
+<body>
+<header>
+  <small>American Wine Society · National Tasting</small>
+  <h1>Scoring on your phone</h1>
+  <p>Everything you need in two minutes. No app and no account: just your phone's browser.</p>
+</header>
+
+<main>
+  <section class="step">
+    <h2><span class="num">1</span>Join the tasting</h2>
+    <ul>
+      <li>Scan the QR code your organizer shows, or open the link they sent.</li>
+      <li>Type your <b>first name or seat number</b> and the <b>event PIN</b> announced in the room. Press <b class="btn">Join</b>.</li>
+      <li>Tick <b>I am an AWS Certified Wine Judge</b> only if you are one. Judges' scores are counted separately.</li>
+    </ul>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">2</span>Score each wine</h2>
+    <ul>
+      <li>You score <b>one wine at a time</b>. The card at the top says which one, for example <span class="pill">Now scoring NTPA</span>. The next wine appears when the organizer moves on.</li>
+      <li>Give a score from <b>0 to 20</b>. Half points are fine (16.5).</li>
+      <li>The wine is <span class="pill">Sound</span> unless you mark a fault. Tap it to tick <b>every</b> fault you notice: Corked, Oxidized, VA, Reduced, Brett, Heat Damaged, Other. Then tap <b>Done</b>. It turns amber, for example <span class="pill fault">VA +1</span>.</li>
+      <li>Press <b class="btn">Save my scores</b>. You can change it and save again while that wine is still open.</li>
+    </ul>
+    <p class="tip">Wi-Fi drops? Keep going. Your scores stay on the phone and are sent again automatically.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span>See the results</h2>
+    <ul>
+      <li>As each wine is revealed, its name, producer and vintage appear under <b>Revealed so far</b>. That wine is then locked.</li>
+      <li>When the organizer reveals all scores, you see your score next to the chapter's <b>medal and average*</b>. National medals fill in later, as other chapters finish.</li>
+    </ul>
+    <p class="muted">* Averages use the Frequency() method: the medal is the range most scores fall in (Gold 17–20, Silver 15–16.99, Bronze 13–14.99), and the average counts only the scores in that range.</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">4</span>Theme quiz</h2>
+    <ul>
+      <li><b>Quiz time!</b> on your phone means a question is on. Either look at the big screen and answer out loud, or tap <b>A</b>, <b>B</b>, <b>C</b> or <b>D</b> on your phone.</li>
+      <li>You can change your answer until the organizer shows the correct one. Your phone then shows the answer and how the room voted.</li>
+    </ul>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">5</span>If something's not right</h2>
+    <ul>
+      <li><b>PIN not accepted:</b> check it with your organizer. They may have made a new one.</li>
+      <li><b>Closed the page by accident:</b> open the same link again and you're back where you left off.</li>
+      <li><b>Someone else's name on the phone:</b> tap <b>Join as someone else</b> at the bottom of the scores.</li>
+      <li><b>Screen hasn't changed:</b> it updates by itself every few seconds. Still stuck? Reload the page.</li>
+    </ul>
+    <p class="muted">Anything else: ask your chapter's organizer.</p>
+  </section>
+
+  <footer><a href="javascript:history.back()">← Back to scoring</a></footer>
+</main>
+</body>
+</html>
