@@ -196,10 +196,6 @@
       </div>
     </div>
 
-    <div id="manualOverlay" class="manual-overlay" hidden>
-      <div class="manual-bar"><strong id="manualTitle"></strong><button class="secondary" id="manualClose">Close ✕</button></div>
-      <iframe id="manualFrame" title="Manual" sandbox="allow-scripts"></iframe>
-    </div>
     <div id="qrOverlay" class="qr-overlay" hidden>
       <div class="qr-box">
         <h2>Scan to score</h2>
@@ -315,6 +311,11 @@
   <div id="msg"></div>
 </main>
 
+<!-- Manual viewer: outside every screen, so it opens from any of them -->
+<div id="manualOverlay" class="manual-overlay" hidden>
+  <div class="manual-bar"><strong id="manualTitle"></strong><button class="secondary" id="manualClose">Close ✕</button></div>
+  <iframe id="manualFrame" title="Manual" sandbox="allow-scripts"></iframe>
+</div>
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
 <script src="js/vendor/qrcode.js"></script>
