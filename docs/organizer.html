@@ -682,7 +682,7 @@ function renderAdmin() {
       <strong>${esc(o.name)}</strong> · ${esc(o.email)}<br>
       <span class="muted">Requested ${o.requestedAt ? new Date(o.requestedAt).toLocaleDateString() : '—'}</span>
       ${o.note ? `<p style="margin:6px 0">“${esc(o.note)}”</p>` : ''}
-      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox(o.chapterId ? '' : o.note)}
+      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox(o.chapterId ? '' : String(o.note || '').replace(/^MemberPress signup( — chapter: )?/, ''))}
       <button data-act="approve">Approve</button>
       <button class="secondary" data-act="reject">Reject</button>
     </div>`).join('') : '<p class="muted">No requests waiting.</p>';
