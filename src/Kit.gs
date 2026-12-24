@@ -177,18 +177,18 @@ function presentationFolder_() {
  * Printable score sheet = the AWS "Wine Evaluation Chart", one per taster (the organizer prints a copy for each).
  * Place = chapter name, Theme = CONFIG.SCORE_SHEET_THEME, Date = tasting date; the Wine column lists the
  * tasting's wines by ID in tasting order. Up to 8 wines: one page with one row per wine. More than 8: two pages,
- * split evenly (12 wines → 6 + 6). Each Total Score cell has a small box for the wine's condition (fault);
- * a blank Points column follows Total Score.
+ * split evenly (12 wines → 6 + 6). Each Total Score cell has two small red boxes at its right edge (top and
+ * bottom) where the taster writes fault letter(s). Layout follows the AWS chart image WineEval8Rows_w_2FaultBoxes.
  */
 function buildScoreSheetPdf_(chapterName, date, wines) {
   const h = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const perPage = wines.length <= 8 ? [wines] : [wines.slice(0, Math.ceil(wines.length / 2)), wines.slice(Math.ceil(wines.length / 2))];
-  // Letter codes tasters write in the red box (same conditions as CONFIG.CONDITIONS), two per row.
+  // Letter codes tasters write in the red box (same conditions as CONFIG.CONDITIONS): S O R H in the left column, C V B Ot in the right.
   const faults = [['S', 'Sound'], ['O', 'Oxidized'], ['R', 'Reduced'], ['H', 'Heat'],
                   ['C', 'Corked'], ['V', 'VA'], ['B', 'Brett'], ['Ot', 'Other']];
   const fcell = f => f ? `<td><b>${f[0]}</b> - ${f[1]}</td>` : '<td></td>';
   const faultGrid = [];
-  for (let i = 0; i < faults.length; i += 2) faultGrid.push(`<tr>${fcell(faults[i])}${fcell(faults[i + 1])}</tr>`);
+  for (let i = 0; i < 4; i++) faultGrid.push(`<tr>${fcell(faults[i])}${fcell(faults[i + 4])}</tr>`);   // two columns, top to bottom
 
   const header = `
     <table class="head"><tr>
@@ -200,19 +200,23 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
           <tr><td class="lbl">Place:</td><td class="line">${h(chapterName)}</td><td class="lbl">Theme:</td><td class="line">${h(CONFIG.SCORE_SHEET_THEME)}</td></tr>
         </table>
       </td>
-      <td class="faults"><div class="fh">Fault? Write letter(s) in the red box</div><table>${faultGrid.join('')}</table></td>
+      <td class="faults"><div class="fh">Fault? Write it in the red box</div><table>${faultGrid.join('')}</table></td>
     </tr></table>`;
   const colHead = `<tr><th class="n"></th><th class="wine">Wine</th><th class="price">Price</th>
     <th>Appearance<br><br>3 Max</th><th>Aroma /<br>Bouquet<br>6 Max</th><th>Taste /<br>Texture<br>6 Max</th>
-    <th>Aftertaste<br><br>3 Max</th><th>Overall<br>Impression<br>2 Max</th><th>Total<br>Score<br>20 Max</th><th class="pts">Points</th></tr>`;
+    <th>Aftertaste<br><br>3 Max</th><th>Overall<br>Impression<br>2 Max</th><th class="tot">Total<br>Score<br>20 Max</th></tr>`;
   let n = 0;
   // Rows share the page height: 8 rows fill it like the AWS chart; fewer rows get taller (max 1.1in).
-  const rowH = list => Math.min(1.1, 5.6 / Math.max(list.length, 1)).toFixed(2);
+  const rowH = list => Math.min(1.1, 5.6 / Math.max(list.length, 1));
+  // Two fault boxes per Total Score cell, one at the top and one at the bottom of the cell's right edge.
+  const boxes = list => `<div class="bx"><span class="box"></span></div>` +
+    `<div style="height:${Math.max(0.05, rowH(list) - 2 * 0.22 - 0.1).toFixed(2)}in"></div>` +
+    `<div class="bx"><span class="box"></span></div>`;
   const pages = perPage.map((list, pi) => `
     <div class="page"${pi ? ' style="page-break-before:always"' : ''}>${header}
-      <table class="grid">${colHead}${list.map(w => `<tr style="height:${rowH(list)}in">
+      <table class="grid">${colHead}${list.map(w => `<tr style="height:${rowH(list).toFixed(2)}in">
         <td class="n">${++n}</td><td class="wine">${h(w.id)}</td><td></td><td></td><td></td><td></td><td></td><td></td>
-        <td class="total"><span class="box"></span></td><td></td></tr>`).join('')}</table>
+        <td class="total">${boxes(list)}</td></tr>`).join('')}</table>
       ${perPage.length > 1 ? `<div class="pg">Page ${pi + 1} of ${perPage.length}</div>` : ''}
     </div>`).join('');
 
@@ -239,9 +243,10 @@ function buildScoreSheetPdf_(chapterName, date, wines) {
       .grid .n { width: 0.45in; } .grid td.n { vertical-align: middle; font-size: 11pt; padding-left: 6px; }
       .grid .wine { width: 1.9in; } .grid td.wine { vertical-align: middle; font-weight: bold; font-size: 14pt; color: #601B38; padding-left: 10px; }
       .grid .price { width: 0.6in; }
-      .grid .pts { width: 0.8in; }
-      .grid td.total { text-align: right; vertical-align: bottom; padding: 0 6px 5px 0; }
-      .box { display: inline-block; width: 0.42in; height: 0.24in; border: 1.5px solid #C00000; margin-right: 4px; }
+      .grid .tot { width: 1.0in; }
+      .grid td.total { text-align: right; vertical-align: top; padding: 0.05in 3px 0.05in 0; }
+      .bx { height: 0.22in; line-height: 0; }
+      .box { display: inline-block; width: 0.2in; height: 0.2in; border: 2px solid #E00000; }
       .pg { text-align: right; font-size: 8pt; color: #555; margin-top: 3px; }
     </style></head><body>${pages}</body></html>`;
   return Utilities.newBlob(html, 'text/html', 'sheet.html').getAs(MimeType.PDF);
