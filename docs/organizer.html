@@ -452,6 +452,18 @@ function openWinesAdmin() {
 }
 $('#manageWines').onclick = openWinesAdmin;
 
+/** Set a badge inside an admin button. While a call runs, Busy swaps the button's contents for
+ *  "Please wait…", so the badge isn't in the page: then update the label Busy will put back. */
+function setBadge(id, html) {
+  const el = document.getElementById(id);
+  if (el) { el.innerHTML = html; return; }
+  const b = [...Busy.buttons].find(b => (b.dataset.label || '').includes(`id="${id}"`));
+  if (!b) return;
+  const t = document.createElement('div'); t.innerHTML = b.dataset.label;
+  t.querySelector('#' + id).innerHTML = html;
+  b.dataset.label = t.innerHTML;
+}
+
 // ---------- Admin: wine orders ----------
 let ordersData = null;
 const IGNORE_ORDER = 'IGNORE';   // = ORDER_IGNORED on the server
@@ -489,7 +501,7 @@ function renderOrders() {
           <button class="secondary small" data-unassign>Not this chapter</button></div>`).join('')}</div>`;
     }).join('');
   const n = unmatched.length;
-  $('#ordersBadge').innerHTML = n ? `<span class="badge">${n} to match</span>` : '';
+  setBadge('ordersBadge', n ? `<span class="badge">${n} to match</span>` : '');
 }
 $('#wineOrders').onclick = openOrders;
 $('#ordersBack').onclick = loadEvents;
@@ -643,7 +655,7 @@ async function refreshPendingBadge() {
   try {
     adminData = await orgApi('adminListOrganizers', {}, { quiet: true });
     const n = adminData.organizers.filter(o => o.status === 'pending').length;
-    $('#pendingBadge').innerHTML = n ? `<span class="badge">${n} waiting</span>` : '';
+    setBadge('pendingBadge', n ? `<span class="badge">${n} waiting</span>` : '');
   } catch {}
 }
 
