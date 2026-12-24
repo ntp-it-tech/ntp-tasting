@@ -64,7 +64,7 @@ function startNewSeason_(force) {
     `Archive (${oldYear}): ${old.getName()}  ${old.getUrl()}  — saved as Script Property ARCHIVE_${oldYear}`,
     `Carried over: ${kept}. Everything else starts empty; organizers sign in again with a new code.`,
     open.length ? `Note: ${open.length} tasting(s) were still open and are now only in the archive.` : '',
-    `Next: enter the ${newYear} wines (organizer page → Manage wines, as admin), then run buildSlideMap after the deck is ready.`,
+    `Next: follow the Season checklist (admin manual, Section 8): wines (Manage wines), theme quiz (Manage quiz), slide deck (tagMasterDeck), Script Property SCORE_SHEET_THEME = "NTP ${newYear}", clear old presentations, checkSetup.`,
     `Sharing: the copy is not shared with anyone — share it as you did the old one if others need it.`,
     `To undo: set MASTER_SPREADSHEET_ID back to ${oldId}.`,
   ].filter(Boolean).join('\n'));
