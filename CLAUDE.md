@@ -240,7 +240,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 5. Level-3 access: personal member links emailed from a roster
 6. Import of scores from old-style chapter spreadsheets, if needed
 7. Handoff guide for a non-developer successor ("Running NTP")
-8. Maybe, after the first season: photo of a paper score sheet → AI vision model pre-fills the grid as an unsaved draft (unsure cells highlighted) → organizer checks and saves. Plain OCR rejected (poor on handwriting; every cell needs checking anyway). Decide based on how many chapters used paper and how long entry took.
+8. **Wine orders by email** (planned Dec 2026, not built; waiting for a real Shopify order confirmation email to match its layout — last year's for testing). ntp-it's Gmail checked every ~5 min (Apps Script can't react instantly) for mail to an alias such as ntp-it+orders@americanwinesociety.net. Primary: the retailer copies (BCC / staff notification) NTP order confirmations there. Fallback if that fails: organizers forward their own confirmation there (sender's email → chapter). Reuse Shopify.gs matching (organizer email, then order note; wines by NTPx in the title, wine name, or full case), dedupe by order number across Flow, BCC and forwards, record the source, unreadable mail → Wine orders "Needs a chapter" with a link to the email. Needs the Gmail scope (re-authorize in DEV and PROD), a setup function, an organizer-manual note, and the admin manual's function table. Shopify Flow (SHOPIFY_FLOW.md) is not set up with the retailer yet.
+9. Maybe, after the first season: photo of a paper score sheet → AI vision model pre-fills the grid as an unsaved draft (unsure cells highlighted) → organizer checks and saves. Plain OCR rejected (poor on handwriting; every cell needs checking anyway). Decide based on how many chapters used paper and how long entry took.
 
 ## Conventions
 - Never hard-code IDs in code; use Script Properties.
@@ -250,3 +251,4 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Anything user-typed rendered with innerHTML goes through `esc()` (docs/js/api.js).
 - Tasting-link QR code is made in the browser by `docs/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT); the link is never sent to a QR service.
 - Every server call shows busy feedback automatically (`Busy` in api.js); pass `{ quiet: true }` for background calls.
+- While a call runs, Busy replaces the clicked button's contents with "Please wait…" and puts them back ~150 ms after it ends, so anything **inside** that button (e.g. the `#ordersBadge` / `#pendingBadge` badges) is missing from the page meanwhile. Update such elements with `setBadge(id, html)` (organizer.html), which edits the label Busy will restore; a plain `$('#…').innerHTML =` threw "Cannot set properties of null" on Wine orders (fixed Dec 24 2026).
