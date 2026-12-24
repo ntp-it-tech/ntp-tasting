@@ -33,6 +33,9 @@ b.btn { display: inline-block; padding: 0 7px; border-radius: 6px; background: v
 .pill.fault { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
 .tip { background: var(--soft); border-radius: 10px; padding: 8px 12px; font-size: 15px; margin-top: 10px; }
 .muted { color: var(--muted); font-size: 14px; }
+.shot { margin: 12px 0 4px; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.shot figcaption { margin-top: 6px; }
 footer { text-align: center; margin-top: 24px; }
 footer a { color: var(--wine); }
 </style>
@@ -80,6 +83,11 @@ footer a { color: var(--wine); }
       <li><b>Quiz time!</b> on your phone means a question is on. Either look at the big screen and answer out loud, or tap <b>A</b>, <b>B</b>, <b>C</b> or <b>D</b> on your phone.</li>
       <li>You can change your answer until the organizer shows the correct one. Your phone then shows the answer and how the room voted.</li>
     </ul>
+    <figure class="shot">
+      <img src="img/taster-quiz.png" width="1176" height="732" loading="lazy"
+           alt="Two phones. Left: a quiz question with four answers, A tapped. Right: the correct answer ticked and a bar for each answer showing how many in the room chose it.">
+      <figcaption class="muted">Left: you tapped A and can still change it. Right: the answer is shown with the room's votes.</figcaption>
+    </figure>
   </section>
 
   <section class="step">
