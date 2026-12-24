@@ -1459,17 +1459,16 @@ async function loadStats(quiet) {
     const revealCell = w => all ? '<span class="revealed">✓ Revealed</span>'
       : shown.has(w.id) ? `<span class="revealed">✓ Revealed</span> <button class="secondary small" data-hide="${esc(w.id)}" title="Hide again">Hide</button>`
       : '<span class="muted">Hidden</span>';
-    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th class="hide-col">n</th><th>Avg</th><th>Medal (avg)</th><th class="hide-col">SD</th><th class="hide-col">Rank</th><th class="judge-col hide-col">Wine Judges n</th><th class="judge-col">Wine Judge avg</th><th class="judge-col">Wine Judge medal</th><th class="judge-col hide-col">Wine Judge SD</th><th>National avg</th><th>National medal</th><th class="judge-col">Wine Judge national avg</th><th class="judge-col">Wine Judge national medal</th><th>Faults</th><th>Tasters</th></tr>
+    $('#stats').innerHTML = `<div style="overflow-x:auto"><table><tr><th></th><th>Wine</th><th class="hide-col">n</th><th>Medal &amp; avg*</th><th class="hide-col">SD</th><th class="hide-col">Rank</th><th class="judge-col hide-col">Wine Judges n</th><th class="judge-col">Wine Judge medal &amp; avg*</th><th class="judge-col hide-col">Wine Judge SD</th><th>National medal &amp; avg*</th><th class="judge-col">Wine Judge national medal &amp; avg*</th><th>Faults</th><th>Tasters</th></tr>
       ${d.chapter.wines.map(w => { const hide = !(namesShown || all || shown.has(w.id)), h = v => hide ? '<span class="muted">·</span>' : v; return `<tr class="${all || shown.has(w.id) ? 'is-revealed' : ''}"><td><b class="wine-id">${esc(w.id)}</b></td><td style="text-align:left">${hide ? '<span class="muted">(hidden)</span>' : esc(w.name || '')}</td><td class="hide-col">${h(w.n)}</td>
-      <td>${h(num1(w.mean))}</td><td class="medal-cell">${h(medalBadge(w.medal, w.medalAvg))}</td><td class="hide-col">${h(num1(w.stdev))}</td><td class="hide-col">${h(w.rank ?? '–')}</td>
-      <td class="judge-col hide-col">${h(w.judge ? w.judge.n : 0)}</td><td class="judge-col">${h(num1(w.judge && w.judge.mean))}</td>
+      <td class="medal-cell">${h(medalBadge(w.medal, w.medalAvg))}</td><td class="hide-col">${h(num1(w.stdev))}</td><td class="hide-col">${h(w.rank ?? '–')}</td>
+      <td class="judge-col hide-col">${h(w.judge ? w.judge.n : 0)}</td>
       <td class="judge-col medal-cell">${h(w.judge ? medalBadge(w.judge.medal, w.judge.medalAvg) : '–')}</td><td class="judge-col hide-col">${h(w.judge && w.judge.n ? num1(w.judge.stdev) : '–')}</td>
-      <td>${h(num1(nat[w.id] && nat[w.id].mean))}</td><td class="medal-cell">${h(nat[w.id] ? medalBadge(nat[w.id].medal, nat[w.id].medalAvg) : '–')}</td>
-      <td class="judge-col">${h(num1(nat[w.id] && nat[w.id].judgeMean))}</td>
+      <td class="medal-cell">${h(nat[w.id] ? medalBadge(nat[w.id].medal, nat[w.id].medalAvg) : '–')}</td>
       <td class="judge-col medal-cell">${h(nat[w.id] ? medalBadge(nat[w.id].judgeMedal, nat[w.id].judgeMedalAvg) : '–')}</td>
       <td class="${Object.keys(w.faults || {}).length ? 'fault' : ''}">${h(faultText(w.faults))}</td>
       <td>${revealCell(w)}</td></tr>`; }).join('')}</table></div>
-      <p class="muted">Medal = the range with the most scores (Gold 17–20, Silver 15–16.99, Bronze 13–14.99); the number is the average of only those scores. Avg and Medal are tasters only. Certified Wine Judges are in the shaded columns. Faults = how many people (judges included) marked the wine as not Sound. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
+      <p class="muted">* Averages use the Frequency() method: the medal is the range with the most scores (Gold 17–20, Silver 15–16.99, Bronze 13–14.99), and the average counts only the scores in that range, not every score. Rank follows it. National medal = the same, from every real chapter's scores (test chapters left out; updated every 10 minutes). Medal is tasters only. Certified Wine Judges are in the shaded columns. Faults = how many people (judges included) marked the wine as not Sound. ${d.chapter.tasterCount} taster(s), ${d.chapter.judgeCount || 0} judge(s) scored.</p>`;
   } catch (e) { if (!quiet) msg(e.message, true); }
 }
 

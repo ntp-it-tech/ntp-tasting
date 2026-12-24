@@ -53,8 +53,9 @@ function chapterStats_(eventId) {
     forWine.forEach(s => conditionList_(s.condition).forEach(c => faults[c] = (faults[c] || 0) + 1));
     return Object.assign({ position: w.position, id: w.id, name: w.name, producer: w.producer, vintage: w.vintage }, st, { judge, faults });
   });
-  // Rank by mean, highest first
-  wines.slice().filter(w => w.mean !== null).sort((a, b) => b.mean - a.mean)
+  // Rank by the frequency (medal) average, highest first; the straight mean only breaks ties.
+  // Medal ranges don't overlap, so this also puts every Gold above every Silver, and so on.
+  wines.slice().filter(w => w.medalAvg !== null).sort((a, b) => b.medalAvg - a.medalAvg || b.mean - a.mean)
     .forEach((w, i) => w.rank = i + 1);
 
   const scored = new Set(scores.map(s => s.tasterId));
@@ -78,11 +79,16 @@ function nationalStats_() {
   return rows;
 }
 
-/** Time-trigger target: rebuild the NationalStats sheet from all Scores. */
+/**
+ * Time-trigger target: rebuild the NationalStats sheet from all Scores of real chapters.
+ * Test chapters (chapterId TEST…) are left out, like the quiz's national % correct.
+ * The national medal is the frequency medal (medal_): the range with the most scores, and the average of only those.
+ */
 function recomputeNationalStats() {
+  const testEvents = new Set(readTable_('Events').filter(e => isTestChapter_(e.chapterId)).map(e => String(e.eventId)));
   const judges = new Set(readTable_('Tasters').filter(t => isTrue_(t.isJudge)).map(t => t.eventId + '|' + t.tasterId));
   const byWine = {}, judgeByWine = {};
-  readTable_('Scores').forEach(s => {
+  readTable_('Scores').filter(s => !testEvents.has(String(s.eventId))).forEach(s => {
     const bucket = judges.has(s.eventId + '|' + s.tasterId) ? judgeByWine : byWine;
     (bucket[s.nationalWineId] = bucket[s.nationalWineId] || []).push(Number(s.score));
   });

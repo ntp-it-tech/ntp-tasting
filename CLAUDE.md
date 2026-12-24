@@ -178,7 +178,9 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Medals (replace the median)
 - Ranges in `CONFIG.MEDALS`: Gold 17–20, Silver 15–16.99, Bronze 13–14.99, No Medal < 13.
-- A wine's medal = the range with the most scores (tie → higher medal); medal avg = average of only the scores in that range. Computed separately for tasters, judges and national (`NationalStats.medal/medalAvg/judgeMedal/judgeMedalAvg`). Rank is still by the taster average.
+- **Frequency method (Michael's requirement):** a wine's medal = the range with the most scores (tie → higher medal); its average = the average of **only the scores in that range**, never a straight average of all scores. Computed separately for tasters, judges and national (`NationalStats.medal/medalAvg/judgeMedal/judgeMedalAvg`).
+- Every average shown to people is that medal average (chapter, Wine Judge, national, Wine Judge national): straight-average columns were removed from the phone and organizer results on Dec 24 2026. Rank = by medal average (straight mean only breaks ties). Every header showing such an average ends in "*" ("Chapter medal & avg*", "National medal & avg*"…) and the note under the table starts "* Averages use the Frequency() method…" — Michael's requirement; keep it on any new results view. The straight mean/median/SD are still computed and stored (SD is a hidden column on the organizer results; `mean`, `judgeMean` stay in NationalStats) but not displayed as an average.
+- National stats leave out test chapters (chapterId TEST…), like the quiz's national % (Dec 24 2026).
 
 ## Wine condition (faults)
 - Each score carries a condition: Sound (default), Corked, Oxidized, VA, Reduced, Brett, Heat Damaged, Other — `CONFIG.CONDITIONS` in Config.gs and `WINE_CONDITIONS` in docs/js/api.js (keep in sync). Stored in `Scores.condition`; blank old rows read as Sound.
@@ -188,7 +190,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 
 ## Certified Wine Judges
 - Tasters tick "I am an AWS Certified Wine Judge" when joining (`Tasters.isJudge`); organizers can set it per row in the grid (Judge column).
-- Chapter n/avg/median/SD/rank and the national avg are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.
+- Chapter n/medal/median/SD/rank and the national medal are **non-judges only**. Judges get their own stats: chapter `judge: {n, mean, median, stdev}` per wine, national `NationalStats.judgeN/judgeMean`. Organizer results show shaded judge columns; taster results show "Judges avg" only when the chapter had judges.
 
 ## Presentation at the event (Google Slides)
 - Tasting page card **Presentation → ▶ Open presentation** (`openPresentation`, Kit.gs): makes the tasting's own Google Slides copy (its wines, its order — same slide rules as the kit), shared **anyone with the link can view**, and opens it in a new tab; the organizer clicks Slideshow. Organizers need no Google account. A note beside the button says the copy is view only: to change it for their chapter, organizers use **File → Download → Microsoft PowerPoint** and edit the downloaded file (downloading is allowed; the copy is never made editable). The card's hint is one sentence per line.

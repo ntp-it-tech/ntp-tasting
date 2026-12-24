@@ -182,8 +182,11 @@ try {
   }
   const byId = Object.fromEntries(P.chapter.wines.map(w => [w.id, w]));
   check('faults counted, each fault once (NTPA Corked+Oxidized, NTPF Brett 2 + VA 1)', byId.NTPA.faults.Corked === 1 && byId.NTPA.faults.Oxidized === 1 && byId.NTPF.faults.Brett === 2 && byId.NTPF.faults.VA === 1 && !Object.keys(byId.NTPC.faults).length, JSON.stringify(P.chapter.wines.map(w => [w.id, w.faults])));
+  // Rank follows the frequency (medal) average: NTPL Gold 17.5, NTPA Gold 17 (three-way tie → higher medal), NTPF Silver 16, NTPC Bronze 13.75
   const rankOrder = P.chapter.wines.slice().sort((a, b) => a.rank - b.rank).map(w => w.id).join();
-  check('rank by taster average (NTPL, NTPA, NTPF, NTPC)', rankOrder === 'NTPL,NTPA,NTPF,NTPC', rankOrder);
+  check('rank by medal average (NTPL, NTPA, NTPF, NTPC)', rankOrder === 'NTPL,NTPA,NTPF,NTPC', rankOrder);
+  check('medal averages use only the winning range (NTPC Bronze 13.75, NTPF Silver 16)', near(byId.NTPC.medalAvg, 13.75) && byId.NTPC.medal === 'Bronze' && near(byId.NTPF.medalAvg, 16) && byId.NTPF.medal === 'Silver',
+    `NTPC ${byId.NTPC.medal} ${byId.NTPC.medalAvg}, NTPF ${byId.NTPF.medal} ${byId.NTPF.medalAvg}`);
 
   console.log('\n8. Close, then reveal all');
   await org('setStatus', { eventId: ev.eventId, status: 'closed' });
