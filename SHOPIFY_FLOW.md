@@ -33,7 +33,7 @@ Do **one** of these:
 
 | On the NTP order page | What to enter on Manage wines |
 |---|---|
-| Full case of 12, Eastern US / Western US | Both case SKUs in **Full-case SKUs**, separated by commas. Each case counts as one bottle of every wine. A product with "Full case" in its title also counts, even without its SKU. |
+| Full case of 12, Eastern US / Western US | Both case SKUs in **Full-case SKUs**, separated by commas. Each case counts as one bottle of every wine. A product with "Full case" or "full tasting box" in its title also counts, even without its SKU. |
 | Extra bottles added to a case (Custom Order link under "You May Also Like") | That bottle's SKU in the wine's **Shopify SKU** box |
 | Custom order / partial case (ntp-…-bespoke-additions) | If it's a different product with a different SKU, add it to the same box after a comma, e.g. `ACME-CHARD-22, BESPOKE-ACME-CHARD` |
 
@@ -116,7 +116,7 @@ turn on "Allow customers to add a note", or the cart page's note field.
   (`chapterFromNote_`: case, punctuation and accents ignored, longest name wins, a tie = unmatched). Otherwise the order is unmatched until the
   admin picks a chapter, or marks it "Not an NTP chapter order" (stored as `IGNORE`).
 - **Wines:** a SKU equal to `NTPx` or to one of `Wines.shopifySku` (comma list), or `NTPx` in the title. A full-case line
-  (SKU in Script Property `SHOPIFY_CASE_SKUS`, set on Manage wines, or "Full case" in the title) adds one of every wine per case.
+  (SKU in Script Property `SHOPIFY_CASE_SKUS`, set on Manage wines, or "Full case" / "full tasting box" in the title) adds one of every wine per case.
   Quantities are added together, across all of a chapter's orders.
 - **Duplicates:** one row per Shopify order id.
 - **New season:** the Orders tab starts empty in the new master sheet (it isn't carried over).

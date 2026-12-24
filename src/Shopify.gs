@@ -10,7 +10,7 @@
  *  - matched to a chapter by the order's email (an organizer's email in Organizers), else by a chapter name
  *    written in the order note, otherwise left unmatched for the admin to assign on the organizer page (Wine orders);
  *  - line items become NTP wine IDs by SKU (= NTPA…, or one of Wines.shopifySku — comma list), or "NTPA" in the title;
- *    a full-case product (SKU in Script Property SHOPIFY_CASE_SKUS, or "Full case" in the title) counts as one of every wine.
+ *    a full-case product (SKU in Script Property SHOPIFY_CASE_SKUS, or "Full case" / "full tasting box" in the title) counts as one of every wine.
  * Orders with no NTP wine and no organizer email are ignored (the store's other customers).
  */
 
@@ -42,8 +42,8 @@ function shopifyOrder(p) {
     const sku = String(li.sku || '').trim().toUpperCase();
     const title = String(li.title || '');
     const n = Number(li.quantity) || 1;
-    // A full case (East or West) = one of every season wine
-    if ((sku && caseSkus.has(sku)) || /\bfull case\b/i.test(title)) {
+    // A full case / "full tasting box" (East or West) = one of every season wine
+    if ((sku && caseSkus.has(sku)) || /\bfull (cases?|tasting box(es)?)\b/i.test(title)) {
       allIds.forEach(id => qty[id] = (qty[id] || 0) + n);
       other.push(`Full case: ${title || sku} ×${n}`);
       return;
