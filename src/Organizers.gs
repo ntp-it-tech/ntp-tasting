@@ -40,6 +40,7 @@ function adminListOrganizers(ctx) {
     email: String(o.email), name: String(o.name), chapterId: String(o.chapterId),
     chapterName: names[String(o.chapterId)] || '', note: String(o.note || ''),
     status: orgStatus_(o),
+    welcomed: !!o.approvedAt,   // false = active but never sent the welcome email (e.g. typed into the sheet by hand)
     requestedAt: o.requestedAt instanceof Date ? o.requestedAt.toISOString() : '',
   }));
   return { organizers, chapters };

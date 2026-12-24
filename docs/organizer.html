@@ -680,6 +680,9 @@ function newChapterBox(prefill = '') {
 // Show / hide the name box next to whichever chapter dropdown changed.
 $('#admin').addEventListener('change', e => {
   if (!e.target.matches('.orgChapter, #addChapter')) return;
+  // Save chapter only does something when the chapter changes: gray it out until it does.
+  const save = e.target.closest('.org-card')?.querySelector('[data-act="save"]');
+  if (save && e.target.dataset.was !== undefined) save.disabled = e.target.value === e.target.dataset.was;
   const box = e.target.nextElementSibling;
   if (box && box.classList.contains('newChapterName')) {
     box.hidden = e.target.value !== NEW_CHAPTER;
@@ -711,8 +714,9 @@ function renderOrgList() {
     <div class="card org-card" data-email="${esc(o.email)}">
       <strong>${esc(o.name)}</strong> <span class="pill ${o.status}">${o.status}</span><br>
       <span class="muted">${esc(o.email)}</span>
-      <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox()}
-      <button class="secondary" data-act="save">Save chapter</button>
+      <select class="orgChapter" data-was="${esc(o.chapterId)}">${chapterOptions(o.chapterId)}</select>${newChapterBox()}
+      <button class="secondary" data-act="save" disabled title="Pick a different chapter first">Save chapter</button>
+      ${o.status === 'active' && o.welcomed === false ? '<button class="secondary" data-act="welcome" title="They were never sent the sign-in email">Send welcome email</button>' : ''}
       ${o.status === 'active'
         ? '<button class="secondary" data-act="deactivate">Deactivate</button>'
         : '<button class="secondary" data-act="activate">Reactivate</button> <button class="secondary" data-act="remove">Remove</button>'}
@@ -741,7 +745,10 @@ $('#admin').addEventListener('click', async e => {
         await orgApi('adminDeleteOrganizer', { email: o.email, reject: true }); text = `${o.name} rejected and emailed`; break;
       case 'save':
         if (!chapterId) return msg('Pick a chapter', true);
-        await save(o.status === 'active'); text = 'Chapter saved'; break;
+        await save(o.status === 'active'); text = `${o.name} moved to the new chapter (signed out so it takes effect)`; break;
+      case 'welcome':
+        await orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId: o.chapterId, active: true });   // their current chapter
+        text = `Welcome email sent to ${o.name}`; break;
       case 'deactivate':
         if (!confirm(`Deactivate ${o.name}? They'll be signed out and can't sign in until reactivated.`)) return;
         await save(false); text = `${o.name} deactivated`; break;
