@@ -166,6 +166,13 @@ try {
   check('judge flags (Jo, Dan)', adm.tasters.filter(t => t.isJudge).map(t => t.displayName).sort().join() === 'Dan (paper judge),Judge Jo');
   check('several faults stored in list order (VA, Brett)', adm.tasters.find(t => t.displayName.startsWith('Carol')).conditions.NTPF === 'VA, Brett',
     adm.tasters.find(t => t.displayName.startsWith('Carol')).conditions.NTPF);
+  // The grid sends only changed boxes, so a Judge tick on its own arrives with no scores.
+  r = await org('enterScores', { eventId: ev.eventId, rows: [{ tasterId: bob.tasterId, isJudge: true, scores: {} }] });
+  const bobJudge = (await org('getEventAdmin', { eventId: ev.eventId })).tasters.find(t => t.tasterId === bob.tasterId).isJudge;
+  const r2 = await org('enterScores', { eventId: ev.eventId, rows: [{ tasterId: bob.tasterId, isJudge: false, scores: {} }] });
+  adm = await org('getEventAdmin', { eventId: ev.eventId });
+  check('Judge tick alone saves (no scores sent)', r.saved === 0 && bobJudge === true && r2.saved === 0
+    && !adm.tasters.find(t => t.tasterId === bob.tasterId).isJudge && adm.tasters.length === 5, JSON.stringify(r));
 
   console.log('\n7. Chapter stats (non-judges only, judges separate)');
   const S = { // final expected scores

@@ -54,6 +54,11 @@ function enterScores(p, ctx) {
     appendRows_('Tasters', newTasters);
     judgeChanges.forEach(([t, v]) => updateCell_('Tasters', t, 'isJudge', v));
   });
+  // The grid sends only changed boxes, so a Judge tick alone comes with no scores.
+  if (!rows.some(r => Object.keys(r.scores).length) && judgeChanges.length) {
+    CacheService.getScriptCache().remove('chap:' + ev.eventId);
+    return { saved: 0, judges: judgeChanges.length };
+  }
   return saveScores_(ev.eventId, rows, 'organizer:' + ctx.organizer.email);
 }
 
