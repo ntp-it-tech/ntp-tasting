@@ -115,6 +115,7 @@ try {
   const jo = await call('joinEvent', { ...access, displayName: 'Judge Jo', isJudge: true });
   const again = await call('joinEvent', { ...access, tasterId: ann.tasterId });
   check('re-join keeps the same taster', again.tasterId === ann.tasterId);
+  check('phones told this is a practice (test chapter) tasting', ann.isTest === true, String(ann.isTest));   // the e2e organizer is in a TEST chapter
 
   console.log('\n4. Scoring, all wines at once');
   await org('setCurrentWine', { eventId: ev.eventId, position: '' });

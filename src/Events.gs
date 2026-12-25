@@ -218,6 +218,7 @@ function joinEvent(p, ctx) {
   }
   return {
     tasterId, status: ev.status, currentPosition: currentPos_(ev), chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
+    isTest: isTestChapter_(ev.chapterId),   // phones show a small "practice tasting" line
     wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
     scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
   };

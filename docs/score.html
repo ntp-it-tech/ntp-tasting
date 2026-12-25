@@ -9,6 +9,8 @@
 <body>
 <header id="title">National Tasting</header>
 <main>
+  <!-- Test chapters: practice tastings, not counted nationally -->
+  <p class="test-line" id="testLine" hidden><b>Practice tasting</b> — these scores don't count in the national results.</p>
   <!-- Theme quiz: shown above everything while the organizer runs a question -->
   <div class="card quiz-phone" id="quizBox" hidden></div>
 
@@ -105,6 +107,7 @@ async function join(displayName) {
     state.pendingCond = state.pendingCond || {};
     store.set(state);
     if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
+    $('#testLine').hidden = !d.isTest;
     if (d.status === 'revealed') return loadResults();
     renderScores(); show('score'); msg('');
     applyStatus(d.status);

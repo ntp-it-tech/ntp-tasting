@@ -251,3 +251,10 @@ body.read-only #quizLive button { display: none !important; }
 .pres-row button { flex: none; }
 .pres-note { flex: 1 1 260px; font-size: 14px; color: #555; }
 .hint.lines { line-height: 1.6; }
+
+/* Test chapter reminder (organizer page): practice only, not official NTP scoring */
+.test-banner { display: none; background: #fdecef; color: #8c1028; border: 2px solid #b00020; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.45; }
+.test-banner b:first-child { color: #b00020; }
+body.test-chapter .test-banner { display: block; }
+body.test-chapter:has(#signin:not([hidden])) .test-banner { display: none; }
+.test-line { background: #fdecef; color: #8c1028; border: 1px solid #b00020; border-radius: 8px; padding: 6px 10px; margin: 0 0 12px; font-size: 14px; }
