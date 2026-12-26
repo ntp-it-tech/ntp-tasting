@@ -7,11 +7,12 @@
 <style>
 :root {
   --bg: #faf7f5; --surface: #fff; --ink: #241a1d; --muted: #6f6064; --line: #e6dbdc;
-  --wine: #6d1a36; --soft: #f4e6ea; --amber-bg: #fff1d6; --amber: #7a4a00;
+  --wine: #6d1a36; --soft: #f4e6ea; --amber-bg: #fff1d6; --amber: #7a4a00; --red-bg: #fdecef; --red: #8c1028; --red-line: #b00020;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #151012; --surface: #1f181a; --ink: #f2eaec; --muted: #b5a5aa; --line: #3a2d31;
-          --wine: #e58aa8; --soft: #3a2029; --amber-bg: #3a3018; --amber: #f4dc9a; color-scheme: dark; }
+          --wine: #e58aa8; --soft: #3a2029; --amber-bg: #3a3018; --amber: #f4dc9a;
+          --red-bg: #3a1820; --red: #ffb3c0; --red-line: #e0556e; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink);
@@ -33,6 +34,7 @@ b.btn { display: inline-block; padding: 0 7px; border-radius: 6px; background: v
 .pill.fault { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
 .tip { background: var(--soft); border-radius: 10px; padding: 8px 12px; font-size: 15px; margin-top: 10px; }
 .tip.wait { background: var(--amber-bg); color: var(--amber); }
+.tip.practice { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-line); }
 .muted { color: var(--muted); font-size: 14px; }
 .shot { margin: 12px 0 4px; }
 .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
@@ -56,6 +58,7 @@ footer a { color: var(--wine); }
       <li>Type your <b>first name or seat number</b> and the <b>event PIN</b> announced in the room. Press <b class="btn">Join</b>.</li>
       <li>Tick <b>I am an AWS Certified Wine Judge</b> only if you are one. Judges' scores are counted separately.</li>
     </ul>
+    <p class="tip practice"><b>Red "Practice tasting" line at the top?</b> This is a practice run: your scores don't count in the national results.</p>
   </section>
 
   <section class="step">
