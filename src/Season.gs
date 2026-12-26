@@ -45,7 +45,7 @@ function startNewSeason_(force) {
   }
 
   const copy = withLock_(() => {
-    const c = old.copy(newName);
+    const c = copySpreadsheetToNtpFolder_(oldId, newName);
     emptyTabsExcept_(c, SEASON_CARRY_OVER);
     PROPS.setProperty('ARCHIVE_' + oldYear, oldId);
     PROPS.setProperty('MASTER_SPREADSHEET_ID', c.getId());
@@ -60,7 +60,8 @@ function startNewSeason_(force) {
   console.log([
     `New season ${newYear} started.`,
     `New master sheet: ${newName}  ${copy.getUrl()}`,
-    `  (it is in the root of ntp-it's My Drive — move it next to the old one if you like)`,
+    ntpFolder_() ? `  (in the Drive folder NTP_FOLDER_ID: ${ntpFolder_().getName()} — for a new year's folder, change NTP_FOLDER_ID first)`
+                 : `  (it is in the root of My Drive — set Script Property NTP_FOLDER_ID so new files go to the NTP folder)`,
     `Archive (${oldYear}): ${old.getName()}  ${old.getUrl()}  — saved as Script Property ARCHIVE_${oldYear}`,
     `Carried over: ${kept}. Everything else starts empty; organizers sign in again with a new code.`,
     open.length ? `Note: ${open.length} tasting(s) were still open and are now only in the archive.` : '',
@@ -96,7 +97,7 @@ function createProdMasterFromDev() {
   if (!srcId) throw new Error('Set Script Property COPY_FROM_SPREADSHEET_ID to the DEV master sheet ID first.');
 
   const src = SpreadsheetApp.openById(srcId);
-  const copy = src.copy('NTP tasting Master (PROD)');
+  const copy = copySpreadsheetToNtpFolder_(srcId, 'NTP tasting Master (PROD)');
   const keep = ['Chapters', 'Organizers', 'Members', 'Wines'];
   emptyTabsExcept_(copy, keep);
   PROPS.setProperty('MASTER_SPREADSHEET_ID', copy.getId());

@@ -159,6 +159,17 @@ function checkSetup() {
     }
   }
 
+  // ---------- Drive folder for new files ----------
+  const homeId = String(PROPS.getProperty('NTP_FOLDER_ID') || '').trim();
+  if (!homeId) warn('NTP_FOLDER_ID not set — new folders and season sheets go to the root of My Drive. Set it to the ID of the NTP folder (e.g. NTP/NTP-2027 in the shared drive).');
+  else {
+    try {
+      const home = DriveApp.getFolderById(homeId);
+      if (home.isTrashed()) warn('NTP_FOLDER_ID points to a folder in the trash — new files go to My Drive.');
+      else ok(`New files go to the Drive folder "${home.getName()}" (NTP_FOLDER_ID)`);
+    } catch (e) { warn('NTP_FOLDER_ID cannot be opened (' + e.message + ') — new files go to My Drive. Check the ID and that ' + me + ' is a member of the shared drive.'); }
+  }
+
   // ---------- Trigger ----------
   const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
   if (handlers.includes('recomputeNationalStats')) ok('National stats trigger installed');

@@ -35,7 +35,7 @@ function backupKeepDays_() {
 function backupFolder_() {
   const id = PROPS.getProperty('BACKUP_FOLDER_ID');
   if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
-  const f = DriveApp.createFolder(`NTP master backups (${CONFIG.ENVIRONMENT || 'DEV'})`);
+  const f = newNtpFolder_(`NTP master backups (${CONFIG.ENVIRONMENT || 'DEV'})`);
   PROPS.setProperty('BACKUP_FOLDER_ID', f.getId());
   return f;
 }

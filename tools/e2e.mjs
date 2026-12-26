@@ -260,6 +260,9 @@ try {
   check('Google Slides presentation link', /^https:\/\/docs\.google\.com\/presentation\/d\/[\w-]+\//.test(p1.url || ''), p1.url);
   const p2 = await org('openPresentation', { eventId: ev.eventId });
   check('presentation reused while wines unchanged', p2.url === p1.url, p2.url);
+  // No cookies here: a sign-in page means "anyone with the link" was refused (e.g. shared drive settings).
+  const pv = await fetch(p1.url, { redirect: 'follow' });
+  check('presentation opens without a Google sign-in', pv.ok && !/accounts\.google\.com/.test(pv.url), `${pv.status} ${pv.url}`);
   check('organizer manual served', ((await org('getManual', { which: 'organizer' })).html || '').length > 10000);
 
   console.log('\n11. Delete tasting');

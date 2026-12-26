@@ -128,3 +128,29 @@ function randomDigits_(n) {
   for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10);
   return s;
 }
+
+/**
+ * Drive folder where the app puts what it creates (backup and presentation folders, new season / PROD master
+ * sheets, temporary kit copies): Script Property NTP_FOLDER_ID, e.g. the shared drive's NTP/NTP-2027.
+ * Unset or unreadable → null, and new files go to the root of the script owner's My Drive as before.
+ */
+function ntpFolder_() {
+  const id = String(PROPS.getProperty('NTP_FOLDER_ID') || '').trim();
+  if (!id) return null;
+  try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {}
+  console.warn(`NTP_FOLDER_ID ${id} cannot be opened (wrong ID, trashed, or no access) — using My Drive instead.`);
+  return null;
+}
+
+/** New Drive folder inside ntpFolder_() (or My Drive). */
+function newNtpFolder_(name) {
+  const home = ntpFolder_();
+  return home ? home.createFolder(name) : DriveApp.createFolder(name);
+}
+
+/** Copy a spreadsheet into ntpFolder_() (or My Drive) and return it as a Spreadsheet. */
+function copySpreadsheetToNtpFolder_(id, name) {
+  const home = ntpFolder_();
+  const file = home ? DriveApp.getFileById(id).makeCopy(name, home) : DriveApp.getFileById(id).makeCopy(name);
+  return SpreadsheetApp.openById(file.getId());
+}

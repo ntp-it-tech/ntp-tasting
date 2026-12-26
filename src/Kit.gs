@@ -83,7 +83,7 @@ function getKit(p, ctx) {
 }
 
 function buildPresentationPdf_(wines) {
-  const copyFile = buildChapterDeck_(wines, 'TEMP kit ' + Date.now());
+  const copyFile = buildChapterDeck_(wines, 'TEMP kit ' + Date.now(), ntpFolder_());
   try {
     return copyFile.getAs(MimeType.PDF);
   } finally {
@@ -168,7 +168,7 @@ function presentationFiles_(folder, eventId) {
 function presentationFolder_() {
   const id = PROPS.getProperty('PRESENTATION_FOLDER_ID');
   if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
-  const f = DriveApp.createFolder(`NTP chapter presentations (${CONFIG.ENVIRONMENT || 'DEV'})`);
+  const f = newNtpFolder_(`NTP chapter presentations (${CONFIG.ENVIRONMENT || 'DEV'})`);
   PROPS.setProperty('PRESENTATION_FOLDER_ID', f.getId());
   return f;
 }
