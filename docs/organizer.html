@@ -218,6 +218,7 @@
       <button class="secondary" data-status="closed">Close scoring</button>
       <button class="secondary" data-status="revealed">Reveal all scores</button>
       </div>
+      <p class="muted" id="waitingLine" hidden></p>
 
       <div id="paceBox" class="run-only" style="margin-top:14px">
         <div id="paceAll">
@@ -1428,12 +1429,16 @@ function renderCount() {
     if (cell) cell.textContent = t.filter(x => x.scores[w.id] !== undefined).length;
   });
   if (current.currentPosition) renderPace();
+  // Tasters can join before scoring opens (they scan the QR code as they arrive); show who's waiting.
+  const waiting = current.status === 'setup' && t.length;
+  $('#waitingLine').hidden = !waiting;
+  if (waiting) $('#waitingLine').textContent = `${t.length} taster(s) joined and waiting. Their phones switch to scoring when you press Open scoring.`;
   $('#liveNote').textContent = current.status !== 'open' ? ''
     : gridDirty ? 'Live updates paused while you edit — press Save scores to resume.'
     : 'Updates by itself every 10 seconds.';
 }
 
-// Live updates while scoring is open: new phone scores appear without reloading.
+// Live updates while scoring is open (new phone scores) or still being set up (tasters joining early), without reloading.
 // Never redraw the grid while the organizer is typing in it (would lose their entries).
 let gridDirty = false;
 $('#grid').addEventListener('input', () => { validateGrid(); if (!gridDirty) { gridDirty = true; renderCount(); } });
@@ -1448,7 +1453,7 @@ function validateGrid() {
   return bad;
 }
 setInterval(async () => {
-  if (!current || current.status !== 'open' || $('#event').hidden || document.hidden) return;
+  if (!current || !['open', 'setup'].includes(current.status) || $('#event').hidden || document.hidden) return;
   try {
     const id = current.eventId;
     const d = await orgApi('getEventAdmin', { eventId: id }, { quiet: true });

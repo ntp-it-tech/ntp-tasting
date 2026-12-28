@@ -218,7 +218,9 @@ function getEventAdmin(p, ctx) {
 /** Taster joins: returns their tasterId and the wine list (no answers revealed). */
 function joinEvent(p, ctx) {
   const ev = ctx.taster.event;
-  if (ev.status === CONFIG.STATUS.SETUP) throw new AppError('This tasting has not opened yet');
+  // Tasters may join while the tasting is still being set up (they scan the QR code as they arrive):
+  // they're registered and wait; the phone switches to scoring by itself when the organizer opens it.
+  const waiting = ev.status === CONFIG.STATUS.SETUP;
 
   let tasterId = p.tasterId;
   const existing = tasterId && findOne_('Tasters', t => t.eventId === ev.eventId && t.tasterId === tasterId);
@@ -235,7 +237,8 @@ function joinEvent(p, ctx) {
   return {
     tasterId, status: ev.status, currentPosition: currentPos_(ev), chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
     isTest: isPracticeEvent_(ev),   // phones show a small "practice tasting" line
-    wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
+    // hide names until reveal; none while waiting (the organizer may still change the wines — the phone re-joins at Open scoring)
+    wines: waiting ? [] : eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })),
     scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
   };
 }

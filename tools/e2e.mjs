@@ -96,7 +96,11 @@ try {
   check('new tasting: status setup, no wines', adm.status === 'setup' && adm.wines.length === 0);
   check('new tasting: one wine at a time by default', adm.currentPosition === 1, String(adm.currentPosition));
   const access = { e: ev.eventId, t: ev.joinToken, pin: ev.pin };
-  await expectError('taster cannot join before open', () => call('joinEvent', { ...access, displayName: 'Early' }), /not opened/i);
+  // Tasters may join before scoring opens (QR code up as people arrive): registered, no wines yet, can't score.
+  const annEarly = await call('joinEvent', { ...access, displayName: 'Ann' });
+  check('taster can join before scoring opens: waiting, no wines yet', !!annEarly.tasterId && annEarly.status === 'setup' && annEarly.wines.length === 0, JSON.stringify(annEarly));
+  check('organizer sees the early taster', (await org('getEventAdmin', { eventId: ev.eventId })).tasters.some(t => t.tasterId === annEarly.tasterId));
+  await expectError('no scoring before Open scoring', () => call('submitScores', { ...access, tasterId: annEarly.tasterId, scores: { NTPA: 15 } }), /closed/i);
   await expectError('setWines with no valid wines refused', () => org('setWines', { eventId: ev.eventId, wines: ['NTPZ'] }), /at least one/i);
   const ORDER = ['NTPC', 'NTPA', 'NTPF', 'NTPL'];
   await org('setWines', { eventId: ev.eventId, wines: [...ORDER, 'NTPZ'] });
@@ -111,7 +115,8 @@ try {
   await expectError('wrong PIN refused', () => call('joinEvent', { ...access, pin: '0000' === String(ev.pin) ? '1111' : '0000', displayName: 'X' }), /PIN/i);
   await expectError('bad link refused', () => call('joinEvent', { ...access, t: 'nope', displayName: 'X' }), /not valid/i);
   await expectError('join needs a name', () => call('joinEvent', { ...access, displayName: '  ' }), /name/i);
-  const ann = await call('joinEvent', { ...access, displayName: 'Ann' });
+  const ann = await call('joinEvent', { ...access, tasterId: annEarly.tasterId });   // her phone re-joins by itself at Open scoring
+  check('early taster gets the wines once scoring opens', ann.tasterId === annEarly.tasterId && ann.status === 'open', JSON.stringify(ann).slice(0, 120));
   check('join hides wine names', ann.wines.length === 4 && ann.wines.every(w => !('name' in w)) && ann.wines[0].id === 'NTPC');
   const bob = await call('joinEvent', { ...access, displayName: 'Bob' });
   const jo = await call('joinEvent', { ...access, displayName: 'Judge Jo', isJudge: true });

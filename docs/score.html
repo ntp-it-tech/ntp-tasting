@@ -34,6 +34,14 @@
     <p class="muted">First time? <a class="link" href="taster.html">How scoring on your phone works</a></p>
   </section>
 
+  <!-- Joined before the organizer opened scoring: wait here; switches to scoring by itself -->
+  <section id="waiting" data-view hidden>
+    <h2>You're in<span id="waitName"></span>!</h2>
+    <div class="card notice">Scoring opens soon. Keep this page open: it switches to scoring by itself when your organizer opens it.</div>
+    <p class="muted">Not <span class="meName"></span>? <a class="link switch-taster" href="#">Join as someone else</a></p>
+    <p class="muted"><a class="link" href="taster.html">How scoring on your phone works</a></p>
+  </section>
+
   <!-- Score -->
   <section id="score" data-view hidden>
     <h2>Your scores</h2>
@@ -48,7 +56,7 @@
     </div>
     <p class="muted">Scores are kept on this phone and re-sent automatically if the connection drops.</p>
     <div id="revealedBox" hidden></div>
-    <p class="muted">Not <span id="meName"></span>? <a class="link" href="#" id="switchTaster">Join as someone else</a></p>
+    <p class="muted">Not <span class="meName"></span>? <a class="link switch-taster" href="#">Join as someone else</a></p>
     <p class="muted"><a class="link" href="taster.html">How scoring on your phone works</a></p>
   </section>
 
@@ -87,7 +95,7 @@ $('#joinBtn').onclick = () => {
 };
 
 // Sharing a phone: forget this taster on this device (their saved scores stay on the server).
-$('#switchTaster').onclick = e => {
+document.querySelectorAll('.switch-taster').forEach(a => a.onclick = e => {
   e.preventDefault();
   if (!confirm('Start as a different taster on this phone? Scores already saved stay saved.')) return;
   clearTimeout(send.retry);
@@ -95,12 +103,13 @@ $('#switchTaster').onclick = e => {
   state = { pin }; store.set(state);
   $('#name').value = ''; $('#pin').value = pin || ''; $('#isJudge').checked = false;
   show('join'); msg('');
-};
+});
 $('#saveBtn').onclick = () => { if (validate()) return; collect(); send(); };
 
-async function join(displayName) {
+// auto = re-join by itself when scoring opens (fresh wine list); on failure stay put and try again at the next check.
+async function join(displayName, auto) {
   try {
-    msg('Joining…');
+    if (!auto) msg('Joining…');
     const d = await api('joinEvent', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId, displayName, isJudge: state.isJudge === true }));
     Object.assign(state, { tasterId: d.tasterId, wines: d.wines, min: d.scoreMin, max: d.scoreMax, current: d.currentPosition || null });
     state.pending = state.pending || {};
@@ -108,16 +117,23 @@ async function join(displayName) {
     store.set(state);
     if (d.chapterName) $('#title').textContent = d.chapterName + ' — National Tasting';
     $('#testLine').hidden = !d.isTest;
+    document.querySelectorAll('.meName').forEach(e => e.textContent = state.name || 'you');
+    if (d.status === 'setup') {   // joined early: registered, waiting for Open scoring
+      lastStatus = 'setup';
+      $('#waitName').textContent = state.name ? ', ' + state.name : '';
+      show('waiting'); msg('');
+      return;
+    }
     if (d.status === 'revealed') return loadResults();
     renderScores(); show('score'); msg('');
     applyStatus(d.status);
     checkStatus();   // picks up anything already revealed
     if (d.status === 'open' && Object.keys(state.pending).length && (!state.current || currentWine() && state.pending[currentWine().id] !== undefined)) send();
-  } catch (err) { show('join'); msg(err.message, true); }
+    if (auto) { msg('Scoring is open!'); if (navigator.vibrate) navigator.vibrate(200); }
+  } catch (err) { if (auto) return; show('join'); msg(err.message, true); }
 }
 
 function renderScores() {
-  $('#meName').textContent = state.name || 'you';
   $('#scale').textContent = `Score each wine from ${state.min} to ${state.max}.`;
   const cur = state.current;
   $('#nowCard').hidden = !cur;
@@ -221,6 +237,8 @@ async function checkStatus() {
   try {
     const d = await api('getResults', Object.assign({}, access, { pin: state.pin, tasterId: state.tasterId }), { quiet: true });
     quizKey(d.quiz || '');
+    if (d.status === 'setup' && !$('#waiting').hidden) return;               // still waiting for Open scoring
+    if (lastStatus === 'setup' && d.status !== 'setup') return join(undefined, true);   // opened: fetch the wines, start scoring
     if (d.status === 'revealed') { if (lastStatus !== 'revealed' || $('#results').hidden) renderResults(d); return; }
     if (!$('#results').hidden) { renderScores(); show('score'); }   // organizer reopened scoring after a reveal
     const cur = d.currentPosition || null;
