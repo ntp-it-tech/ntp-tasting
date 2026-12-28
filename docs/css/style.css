@@ -32,9 +32,11 @@ td.invalid { background: #fde8ea; }
 .status-open { background: #e3f3e3; color: #1e6b1e; border: 1px solid #1e6b1e; }
 .status-closed { background: #fde8ea; color: #b00020; border: 1px solid #b00020; }
 .status-revealed { background: #f3eef0; color: var(--wine); border: 1px solid var(--wine); }
-button[data-status="open"].current { background: #1e6b1e; color: #fff; border-color: #1e6b1e; }
-button[data-status="closed"].current { background: #b00020; color: #fff; border-color: #b00020; }
-button[data-status="revealed"].current { background: var(--wine); color: #fff; }
+/* The current status's button: light tint like the status pill, not clickable (disabled, but not faded) */
+button[data-status].current:disabled { opacity: 1; cursor: default; }
+button[data-status="open"].current { background: #e3f3e3; color: #1e6b1e; border-color: #1e6b1e; }
+button[data-status="closed"].current { background: #fde8ea; color: #b00020; border-color: #b00020; }
+button[data-status="revealed"].current { background: #f3eef0; color: var(--wine); border-color: var(--wine); }
 .wine-id { color: var(--wine); font-family: Menlo, monospace; font-size: 15px; }
 .order-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .order-row .pos { font-size: 20px; font-weight: 700; min-width: 48px; color: var(--wine); }

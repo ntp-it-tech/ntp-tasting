@@ -935,8 +935,19 @@ function renderStatus() {
   const s = current.status;
   $('#evStatus').textContent = STATUS_LABEL[s] || s;
   $('#evStatus').className = 'status status-' + s;
-  document.querySelectorAll('[data-status]').forEach(b => b.classList.toggle('current', b.dataset.status === s));
+  // The current status's button says what happened ("Scoring opened"), light tint, not clickable; the others say what they do.
+  document.querySelectorAll('[data-status]').forEach(b => {
+    const on = b.dataset.status === s;
+    b.textContent = STATUS_BUTTON[b.dataset.status][on ? 1 : 0];
+    b.classList.toggle('current', on);
+    b.disabled = on || (b.dataset.status === 'open' && !current.wines.length);
+  });
 }
+const STATUS_BUTTON = {
+  open:     ['Open scoring', 'Scoring opened'],
+  closed:   ['Close scoring', 'Scoring closed'],
+  revealed: ['Reveal all scores', 'Scores revealed'],
+};
 
 // ---------- Saved vs. unsaved wines ----------
 /** Have the ticked wines and their order been saved? (current.wines = what the server has) */
@@ -950,7 +961,7 @@ function updateWineHints() {
   $('#winesHint').textContent = none ? 'Not saved yet — press Save wines. Tasters can\'t score until you do.'
                                      : 'You changed the wines or their order — press Save wines to keep it.';
   $('#noWinesHint').hidden = !none;
-  document.querySelector('[data-status="open"]').disabled = none;
+  document.querySelector('[data-status="open"]').disabled = none || current.status === 'open';
   $('#paceOne').disabled = none || !saved;
   $('#paceHint').hidden = !$('#paceOne').disabled;
   $('#paceHint').textContent = none ? 'Save the wines in step 1 first — then you can score one wine at a time.'
