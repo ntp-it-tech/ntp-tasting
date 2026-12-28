@@ -56,7 +56,8 @@ function me(ctx) {
 }
 
 function isAdminEmail_(email) {
-  return !!CONFIG.ADMIN_EMAIL && lower_(email) === lower_(CONFIG.ADMIN_EMAIL);
+  const e = lower_(email);
+  return !!e && CONFIG.ADMIN_EMAILS.includes(e);
 }
 
 function signOut(ctx) {

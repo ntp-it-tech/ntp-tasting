@@ -4,7 +4,7 @@
 
 /** Adds a test chapter, you as its organizer, and three sample wines. */
 function seedTestData() {
-  const me = Session.getActiveUser().getEmail() || CONFIG.ADMIN_EMAIL;
+  const me = Session.getActiveUser().getEmail() || CONFIG.ADMIN_EMAILS[0];
   appendRows_('Chapters',   [{ chapterId: 'TEST', name: 'Test Chapter', accessLevel: 2, active: true }]);
   appendRows_('Organizers', [{ email: me, chapterId: 'TEST', name: 'Test Organizer', active: true }]);
   appendRows_('Wines', [
@@ -30,7 +30,7 @@ function testPing() {
 /** DEV: pretend Shopify Flow sent an order from the admin's email (matches their chapter). Check the Orders tab. */
 function testShopifyOrder() {
   const r = shopifyOrder({ secret: PROPS.getProperty('SHOPIFY_SECRET'), order: {
-    id: 'gid://shopify/Order/TEST' + Date.now(), name: '#TEST', email: CONFIG.ADMIN_EMAIL, customer: 'Test Customer',
+    id: 'gid://shopify/Order/TEST' + Date.now(), name: '#TEST', email: CONFIG.ADMIN_EMAILS[0], customer: 'Test Customer',
     createdAt: new Date().toISOString(), note: 'test order', discountCodes: [],
     lineItems: [ { sku: 'NTPA', title: '2022 Some Chardonnay', quantity: 2 },
                  { sku: '', title: 'NTPC – 2021 Some Pinot Noir', quantity: 1 },

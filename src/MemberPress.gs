@@ -48,14 +48,14 @@ function memberpressSignup(p) {
   });
   const { result, chapter, created } = out;
 
-  if (!quiet && CONFIG.ADMIN_EMAIL && (result === 'pending' || created)) {
+  if (!quiet && CONFIG.ADMIN_EMAILS.length && (result === 'pending' || created)) {
     const how = CONFIG.ORGANIZER_PAGE_URL
       ? `sign in at ${CONFIG.ORGANIZER_PAGE_URL}#admin → Manage organizers.`
       : 'open Manage organizers on the organizer page.';
     const subject = result === 'pending'
       ? `Organizer registered on the website: ${name} (${chapter ? chapter.name : 'chapter not matched'})`
       : `New chapter "${chapter.name}" created by a website registration (${name})`;
-    sendMail_(CONFIG.ADMIN_EMAIL, subject,
+    sendMail_(CONFIG.ADMIN_EMAILS.join(','), subject,
       `${name} <${email}> registered as an organizer through MemberPress.\n\n` +
       `Chapter typed: ${chapterText || '(none)'}\n` +
       `Matched to: ${chapter ? chapter.name + ' (' + chapter.chapterId + ')' + (created ? ' — NEW chapter, created now' : '') : 'no chapter — pick one when approving'}\n` +

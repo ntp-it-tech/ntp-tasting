@@ -43,9 +43,12 @@ function checkSetup() {
   const deckId = deckIdRaw ? idOk('MASTER_DECK_ID') : null;
   if (!deckIdRaw) warn('MASTER_DECK_ID not set yet. Needed for the offline kit and slides. Add it when the master deck is ready.');
 
-  const admin = String(props.ADMIN_EMAIL || '').trim();
-  if (!admin) warn('ADMIN_EMAIL not set. Add your email (the person who can manage every chapter).');
-  else ok('ADMIN_EMAIL = ' + admin);
+  const admins = CONFIG.ADMIN_EMAILS;
+  if (!admins.length) warn('ADMIN_EMAIL not set. Add your email (the person who can manage every chapter); several admins: separate them with commas.');
+  else {
+    ok(`ADMIN_EMAIL: ${admins.length} admin(s): ${admins.join(', ')}`);
+    admins.filter(a => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)).forEach(a => warn(`ADMIN_EMAIL entry "${a}" doesn't look like an email address.`));
+  }
 
   if (!props.SHOPIFY_SECRET) console.log('INFO: SHOPIFY_SECRET not set — Shopify wine orders are off. Run makeShopifySecret when setting up Flow.');
   const pageUrl = String(props.ORGANIZER_PAGE_URL || '').trim();
@@ -128,6 +131,11 @@ function checkSetup() {
         warn(`Organizer email "${o.email}" doesn't look like an email address.`);
     });
     dupes_(orgs.map(o => String(o.email).toLowerCase())).forEach(d => warn(`Organizer ${d} is listed more than once.`));
+    CONFIG.ADMIN_EMAILS.forEach(a => {
+      const row = orgs.find(o => String(o.email).trim().toLowerCase() === a);
+      if (!row) warn(`Admin ${a} has no row in the Organizers tab, so they can't sign in. Add them in Manage organizers (Add an organizer manually).`);
+      else if (row.active !== true) warn(`Admin ${a}: their Organizers row isn't active, so they can't sign in.`);
+    });
 
     if (!wines.length) warn('No wines yet. Add this year\'s wines to the Wines tab.');
     else ok(wines.length + ' wine(s)');
@@ -226,11 +234,11 @@ function dupes_(arr) {
 
 /**
  * Sign-in troubleshooter. Run from the editor, read the log.
- * Checks the Organizers row for ADMIN_EMAIL (change `email` below to test someone else),
+ * Checks the Organizers row for the first ADMIN_EMAIL (change `email` below to test someone else),
  * then sends them a real test email.
  */
 function checkSignIn() {
-  const email = String(CONFIG.ADMIN_EMAIL || '').trim().toLowerCase();   // ← or put another address here
+  const email = CONFIG.ADMIN_EMAILS[0] || '';   // ← or put another address here
   const log = [];
   log.push('Checking sign-in for: ' + email);
   const rows = readTable_('Organizers').filter(o => String(o.email).trim().toLowerCase() === email);

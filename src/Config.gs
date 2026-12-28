@@ -5,7 +5,8 @@
  *   Project Settings → Script Properties
  *     MASTER_SPREADSHEET_ID   the master spreadsheet
  *     MASTER_DECK_ID          the master Google Slides deck (all wines)
- *     ADMIN_EMAIL             you (gets notices, can do anything, approves organizers)
+ *     ADMIN_EMAIL             the admin(s): one address, or several separated by commas. Each gets the admin
+ *                             screens and the admin notice emails; each also needs an active Organizers row
  *     ENVIRONMENT             DEV or PROD
  *     ORGANIZER_PAGE_URL      full URL of organizer.html, used as the link in emails (optional)
  *     HELP_CONTACT            where people get help: an email address or a web address (help desk). Shown as the
@@ -21,6 +22,8 @@ const CONFIG = {
   get MASTER_SPREADSHEET_ID() { return PROPS.getProperty('MASTER_SPREADSHEET_ID'); },
   get MASTER_DECK_ID()        { return PROPS.getProperty('MASTER_DECK_ID'); },
   get ADMIN_EMAIL()           { return PROPS.getProperty('ADMIN_EMAIL'); },
+  /** ADMIN_EMAIL as a list of lower-case addresses (commas, semicolons or spaces between them). */
+  get ADMIN_EMAILS()          { return String(PROPS.getProperty('ADMIN_EMAIL') || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean); },
   get ENVIRONMENT()           { return PROPS.getProperty('ENVIRONMENT'); },
   // "Theme" on the printed Wine Evaluation Chart. Script Property SCORE_SHEET_THEME overrides (e.g. next season).
   get SCORE_SHEET_THEME()     { return PROPS.getProperty('SCORE_SHEET_THEME') || 'NTP 2027'; },
