@@ -166,7 +166,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - The manual viewer (`#manualOverlay`) sits outside every `<section data-view>`, after `</main>`: inside the event section it stayed hidden on the tastings list (bug from Dec 2 to Dec 24 2026).
 - Admin manual **section 7 (Run a health check)** has a table of every editor-run function (what it does, when to run it), grouped: health and fixes, website and Shopify, slide deck, season, DEV-only tests. Add a row when you add a function meant to be run by hand. The organizer manual (section 1) and admin manual (section 3) describe automatic chapter creation from website signups.
 - Both manuals say no Google account is needed: organizer manual section 2 (Sign in) note + Open presentation line; admin manual section 1 first bullet, and a "You need access" row (Workspace external sharing) in If something goes wrong.
-- Organizer page: **Organizer manual** button (everyone signed in) and **Admin manual** (admin only), shown full screen.
+- Organizer page: **Organizer manual** button (everyone signed in) and **Admin manual** (admin only), shown full screen. The viewer is an iframe with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`, so manual links with `target="_blank"` open in a new tab (Dec 28 2026). Admin manual section 2 links the walkthrough deck, the taster deck and taster.html; organizer manual section 5 ends with a note linking taster.html for organizers to send to tasters.
 - Only copies: this Mac's `src/` and the Apps Script project — back them up. To edit: change the HTML, then Push + update DEV web app. To give someone the admin manual without making them admin, send them the file.
 
 ## Deleting a tasting
