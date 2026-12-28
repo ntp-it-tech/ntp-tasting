@@ -63,6 +63,21 @@ function appendRows_(name, objects) {
     sh.getRange(first, headers.indexOf(h) + 1, rows.length, 1).insertCheckboxes());
 }
 
+/**
+ * Add any of SHEETS[name]'s trailing columns the tab doesn't have yet (what setupMasterSheets does, for one tab).
+ * Used before writing a new column's value: readTable_ goes by the sheet's own header row, so a value written
+ * under a missing header would be read back as nothing. Refuses if the existing headers don't match Config.gs.
+ */
+function ensureColumns_(name) {
+  const sh = sheet_(name), want = SHEETS[name];
+  const have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).filter(h => h !== '');
+  if (have.length >= want.length) return;
+  if (!have.every((h, i) => want[i] === h)) throw new Error(`Tab "${name}" headers don't match Config.gs. Run checkSetup.`);
+  const extra = want.slice(have.length);
+  sh.getRange(1, have.length + 1, 1, extra.length).setValues([extra]).setFontWeight('bold');
+  console.log(`Tab "${name}": added column(s) ${extra.join(', ')}`);
+}
+
 /** Update one cell of an existing row (row object from readTable_). */
 function updateCell_(name, rowObj, field, value) {
   const col = SHEETS[name].indexOf(field) + 1;

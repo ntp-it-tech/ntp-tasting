@@ -60,6 +60,7 @@ function listEvents(ctx) {
   const names = all ? Object.fromEntries(readTable_('Chapters').map(c => [c.chapterId, c.name])) : {};
   return findRows_('Events', e => all || e.chapterId === ctx.organizer.chapterId)
     .map(e => Object.assign({ eventId: e.eventId, date: dateStr_(e.date), status: e.status },
+      { isPractice: isPracticeEvent_(e) },
       all ? { chapterName: names[e.chapterId] || e.chapterId, isTest: isTestChapter_(e.chapterId),
               mine: e.chapterId === ctx.organizer.chapterId } : {}))
     .sort((a, b) => b.date.localeCompare(a.date) || String(a.chapterName || '').localeCompare(String(b.chapterName || '')));   // newest first
@@ -79,9 +80,23 @@ function createEvent(p, ctx) {
     createdBy: ctx.organizer.email,
     createdAt: new Date(),
     currentPosition: 1,   // default: one wine at a time (the organizer can switch to all wines at once)
+    // Practice tasting: never counts nationally, its organizers can delete it. Fixed at creation (a practice
+    // tasting is never turned into a real one, so practice scores can't leak into the national results).
+    isPractice: p.practice === true,
   };
-  withLock_(() => appendRows_('Events', [ev]));
-  return { eventId: ev.eventId, pin: ev.pin, joinToken: ev.joinToken };
+  withLock_(() => {
+    if (ev.isPractice) ensureColumns_('Events');   // the flag must be readable back, or it would count nationally
+    appendRows_('Events', [ev]);
+  });
+  return { eventId: ev.eventId, pin: ev.pin, joinToken: ev.joinToken, isPractice: isPracticeEvent_(ev) };
+}
+
+/**
+ * A tasting that doesn't count: ticked "Practice tasting" when created, or any tasting of a test chapter (TEST…).
+ * Left out of the national results and the quiz's national %; its organizers can delete it; phones say "Practice tasting".
+ */
+function isPracticeEvent_(ev) {
+  return isTestChapter_(ev.chapterId) || isTrue_(ev.isPractice);
 }
 
 /** p.wines = ['NTPA', 'NTPC', ...] in the chapter's tasting order (position 1, 2, 3 … is stored). */
@@ -189,7 +204,8 @@ function getEventAdmin(p, ctx) {
     (conditions[s.tasterId] = conditions[s.tasterId] || {})[s.nationalWineId] = s.condition ? cleanCondition_(s.condition) : CONFIG.CONDITIONS[0];
   });
   const chapter = findOne_('Chapters', c => c.chapterId === ev.chapterId);
-  return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status, isTest: isTestChapter_(ev.chapterId),
+  return { eventId: ev.eventId, date: dateStr_(ev.date), status: ev.status,
+           isTest: isPracticeEvent_(ev), testChapter: isTestChapter_(ev.chapterId),   // isTest = practice tasting (either kind)
            chapterName: chapter ? chapter.name : ev.chapterId, canRun: canRunEvent_(ev, ctx),
            orderedWines: orderedWines_(ev.chapterId),
            pin: pinStr_(ev.pin), joinToken: ev.joinToken, wines: eventWines_(ev.eventId),
@@ -218,7 +234,7 @@ function joinEvent(p, ctx) {
   }
   return {
     tasterId, status: ev.status, currentPosition: currentPos_(ev), chapterName: ctx.taster.chapter ? ctx.taster.chapter.name : '',
-    isTest: isTestChapter_(ev.chapterId),   // phones show a small "practice tasting" line
+    isTest: isPracticeEvent_(ev),   // phones show a small "practice tasting" line
     wines: eventWines_(ev.eventId).map(w => ({ position: w.position, id: w.id })), // hide names until reveal
     scoreMin: CONFIG.SCORE_MIN, scoreMax: CONFIG.SCORE_MAX,
   };
@@ -232,15 +248,16 @@ function posNum_(v) {
 
 /**
  * Delete a tasting and everything in it (Events, EventWines, Tasters, Scores), then refresh national stats.
- * Test chapters ("just testing"): their organizers can delete, with a simple confirm in the page.
+ * Practice tastings (ticked Practice, or any test chapter's): their organizers can delete, with a simple confirm in the page.
  * Real chapters: only the admin can delete, and p.confirm must be the tasting date (yyyy-mm-dd).
  */
 function deleteEvent(p, ctx) {
   const ev = requireOwnEvent_(p.eventId, ctx);
   const date = dateStr_(ev.date);
-  if (!isTestChapter_(ev.chapterId) && !ctx.organizer.isAdmin)
+  const practice = isPracticeEvent_(ev);
+  if (!practice && !ctx.organizer.isAdmin)
     throw new AppError('A real NTP tasting can only be deleted by the NTP admin.');
-  if (!isTestChapter_(ev.chapterId) && String(p.confirm || '').trim() !== date)
+  if (!practice && String(p.confirm || '').trim() !== date)
     throw new AppError(`To delete this tasting, type its date exactly: ${date}`);
   const id = ev.eventId;
   const counts = withLock_(() => ({

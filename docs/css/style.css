@@ -55,6 +55,7 @@ tr.is-revealed td { background: #f2faf2; }
 #saveMsg.reveal { color: var(--wine); font-weight: 700; font-size: 17px; }
 .check-line { display: flex; align-items: center; gap: 10px; font-weight: normal; margin: 14px 0 4px; }
 .check-line input { width: auto; transform: scale(1.3); }
+.check-line[hidden] { display: none; }
 td.judge-cell input { width: auto; transform: scale(1.3); }
 .judge-col { background: #f5f0fa; }
 table.results th.num, table.results td.num { width: 1%; padding: 4px 5px; font-size: 14px; white-space: nowrap; }
@@ -256,5 +257,6 @@ body.read-only #quizLive button { display: none !important; }
 .test-banner { display: none; background: #fdecef; color: #8c1028; border: 2px solid #b00020; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; line-height: 1.45; }
 .test-banner b:first-child { color: #b00020; }
 body.test-chapter .test-banner { display: block; }
+.practice-tag { color: #b00020; font-weight: 600; }
 body.test-chapter:has(#signin:not([hidden])) .test-banner { display: none; }
 .test-line { background: #fdecef; color: #8c1028; border: 1px solid #b00020; border-radius: 8px; padding: 6px 10px; margin: 0 0 12px; font-size: 14px; }

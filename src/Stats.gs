@@ -81,11 +81,11 @@ function nationalStats_() {
 
 /**
  * Time-trigger target: rebuild the NationalStats sheet from all Scores of real chapters.
- * Test chapters (chapterId TEST…) are left out, like the quiz's national % correct.
+ * Practice tastings (ticked Practice, or any test chapter's) are left out, like the quiz's national % correct.
  * The national medal is the frequency medal (medal_): the range with the most scores, and the average of only those.
  */
 function recomputeNationalStats() {
-  const testEvents = new Set(readTable_('Events').filter(e => isTestChapter_(e.chapterId)).map(e => String(e.eventId)));
+  const testEvents = new Set(readTable_('Events').filter(isPracticeEvent_).map(e => String(e.eventId)));
   const judges = new Set(readTable_('Tasters').filter(t => isTrue_(t.isJudge)).map(t => t.eventId + '|' + t.tasterId));
   const byWine = {}, judgeByWine = {};
   readTable_('Scores').filter(s => !testEvents.has(String(s.eventId))).forEach(s => {

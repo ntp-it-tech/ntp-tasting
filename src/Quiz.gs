@@ -189,13 +189,13 @@ function quizTally_(q, answers) {
   return { n, counts, correct, pct: n ? Math.round(correct / n * 100) : null };
 }
 
-/** National % correct per national question, all real chapters (test chapters left out). Cached 10 min. */
+/** National % correct per national question, real tastings only (practice tastings and test chapters left out). Cached 10 min. */
 function quizNational_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('quizNat');
   if (hit) return JSON.parse(hit);
   const nationalQs = readTable_('QuizQuestions').filter(r => !r.eventId).map(quizQuestion_);
-  const realEvents = new Set(readTable_('Events').filter(e => !isTestChapter_(e.chapterId)).map(e => e.eventId));
+  const realEvents = new Set(readTable_('Events').filter(e => !isPracticeEvent_(e)).map(e => e.eventId));
   const answers = readTable_('QuizAnswers').filter(a => realEvents.has(a.eventId));
   const out = {};
   nationalQs.forEach(q => {

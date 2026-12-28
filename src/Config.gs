@@ -81,7 +81,7 @@ const SHEETS = {
   Sessions:      ['token', 'email', 'expires'],
   Wines:         ['nationalWineId', 'name', 'producer', 'region', 'vintage', 'price', 'slideObjectId', 'shopifySku'],
   Events:        ['eventId', 'chapterId', 'date', 'status', 'joinToken', 'pin', 'createdBy', 'createdAt', 'currentPosition', 'revealedWines',
-                  'quizQuestionId', 'quizState', 'quizMode'],
+                  'quizQuestionId', 'quizState', 'quizMode', 'isPractice'],
   EventWines:    ['eventId', 'position', 'nationalWineId'],
   Members:       ['memberId', 'chapterId', 'name', 'email', 'memberToken'],
   Tasters:       ['eventId', 'tasterId', 'displayName', 'memberId', 'isJudge'],

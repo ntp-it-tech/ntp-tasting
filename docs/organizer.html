@@ -9,10 +9,10 @@
 <body>
 <header><span id="who">Organizer</span></header>
 <main>
-  <!-- Test chapters: a red reminder on every organizer screen that this is practice, not the real NTP tasting -->
-  <div class="test-banner" id="testBanner" role="note"><b>TEST CHAPTER — practice only.</b>
+  <!-- Test chapters and practice tastings: a red reminder that this is practice, not the real NTP tasting -->
+  <div class="test-banner" id="testBanner" role="note"><b id="testBannerHead">TEST CHAPTER — practice only.</b>
     This is <b>not</b> official NTP score recording: scores here never count in the national results.
-    <span id="testBannerMore">To run your chapter's real tasting, sign out and sign in with the address registered for your real chapter.</span></div>
+    <span id="testBannerMore"></span></div>
   <!-- Sign in -->
   <section id="signin" data-view>
     <h2>Organizer sign-in</h2>
@@ -145,6 +145,7 @@
     <div id="createBox">
       <label for="newDate">New tasting date</label>
       <input id="newDate" type="date">
+      <label class="check-line" id="practiceLine"><input type="checkbox" id="newPractice"> Practice tasting: try it out; scores never count nationally</label>
       <button id="create">Create tasting</button>
     </div>
     <button class="secondary" id="orgManual">Organizer manual</button>
@@ -366,6 +367,8 @@ async function start() {
     myTestChapter = !me.isAdmin && /^TEST/i.test(me.chapterId || '');
     document.body.classList.toggle('admin-view', !!me.isAdmin);   // admin: looks at every chapter's tastings, never runs them
     $('#createBox').hidden = me.canCreate === false;
+    $('#practiceLine').hidden = myTestChapter;   // in a test chapter every tasting is practice already
+    $('#newPractice').checked = false;
     $('#eventsTitle').textContent = me.isAdmin ? 'All chapters\' tastings' : 'Your tastings';
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
@@ -785,32 +788,41 @@ $('#addOrg').onclick = async () => {
 // ---------- Events ----------
 const isAdminView = () => document.body.classList.contains('admin-view');
 let myTestChapter = false;   // signed in as a test chapter's organizer: red banner on every screen
-function setTestBanner(on, forAdmin) {
+// on: show the banner. practiceOnly: a practice tasting in a real chapter (not a test chapter). forAdmin: the admin looking on.
+function setTestBanner(on, forAdmin, practiceOnly) {
   document.body.classList.toggle('test-chapter', !!on);
-  $('#testBannerMore').hidden = !!forAdmin;   // the admin isn't in a test chapter; they're only looking at one's tasting
+  $('#testBannerHead').textContent = practiceOnly ? 'PRACTICE TASTING — practice only.' : 'TEST CHAPTER — practice only.';
+  $('#testBannerMore').textContent = practiceOnly
+    ? 'For the real tasting, go back to your tastings and create one without ticking Practice.'
+    : 'To run your chapter\'s real tasting, sign out and sign in with the address registered for your real chapter.';
+  $('#testBannerMore').hidden = !!forAdmin;   // the admin only looks on; they don't run tastings
 }
 async function loadEvents() {
   setTestBanner(myTestChapter);
   const list = await orgApi('listEvents');
   $('#eventList').innerHTML = list.length ? list.map(e =>
-    `<div class="card row"><span>${String(e.date).slice(0, 10)}${e.chapterName ? ' · <b>' + esc(e.chapterName) + '</b>' + (e.isTest ? ' <span class="muted">(test)</span>' : '') : ''} · ${e.status}</span>
+    `<div class="card row"><span>${String(e.date).slice(0, 10)}${e.chapterName ? ' · <b>' + esc(e.chapterName) + '</b>' + (e.isTest ? ' <span class="muted">(test)</span>' : '') : ''}${e.isPractice && !e.isTest && !myTestChapter ? ' · <span class="practice-tag">Practice</span>' : ''} · ${e.status}</span>
      <button class="secondary" onclick="openEvent('${e.eventId}')">Open</button></div>`).join('')
     : `<p class="muted">${isAdminView() ? 'No chapter has a tasting yet.' : 'No tastings yet.'}</p>`;
   show('events'); msg('');
 }
 $('#create').onclick = async () => {
-  try { const d = await orgApi('createEvent', { date: $('#newDate').value }); openEvent(d.eventId); }
+  try {
+    const d = await orgApi('createEvent', { date: $('#newDate').value, practice: $('#newPractice').checked });
+    $('#newPractice').checked = false;
+    openEvent(d.eventId);
+  }
   catch (e) { msg(e.message, true); }
 };
 $('#back').onclick = loadEvents;
 
 // ---------- Delete tasting ----------
 function renderDelete() {
-  // Test chapters: their organizers can delete. Real NTP tastings: only the admin (and the card is hidden from others).
+  // Practice tastings (and test chapters'): their organizers can delete. Real NTP tastings: only the admin (and the card is hidden from others).
   const isAdmin = !!(Session.get() || {}).isAdmin;
   $('#deleteCard').hidden = !current.isTest && !isAdmin;
   $('#deleteHint').textContent = current.isTest
-    ? 'Removes this test tasting completely: its wines, tasters and scores. This can\'t be undone.'
+    ? 'Removes this practice tasting completely: its wines, tasters and scores. This can\'t be undone.'
     : 'Admin only: removes this real NTP tasting completely — its wines, tasters and every score, which also takes them out of the national results. This can\'t be undone.';
   $('#deleteConfirmBox').hidden = !!current.isTest;
   $('#deleteConfirm').value = '';
@@ -819,7 +831,7 @@ function renderDelete() {
 $('#deleteEvent').onclick = async () => {
   const n = current.tasters.length;
   if (current.isTest) {
-    if (!confirm(`Delete the test tasting of ${current.date}${n ? ` and its ${n} taster(s)' scores` : ''}?`)) return;
+    if (!confirm(`Delete the practice tasting of ${current.date}${n ? ` and its ${n} taster(s)' scores` : ''}?`)) return;
   } else if ($('#deleteConfirm').value.trim() !== current.date) {
     $('#deleteConfirm').focus();
     return msg(`Type the tasting date ${current.date} in the box to confirm`, true);
@@ -835,7 +847,7 @@ $('#deleteEvent').onclick = async () => {
 async function openEvent(eventId) {
   try {
     current = await orgApi('getEventAdmin', { eventId });
-    setTestBanner(myTestChapter || current.isTest, !myTestChapter);
+    setTestBanner(myTestChapter || current.isTest, isAdminView(), current.isTest && !current.testChapter);
     document.body.classList.toggle('read-only', current.canRun === false);   // admin looking at a chapter's tasting
     order = current.wines.map(w => w.id);
     const fresh = !order.length;

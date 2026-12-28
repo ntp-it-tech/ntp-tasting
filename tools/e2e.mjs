@@ -87,9 +87,11 @@ try {
 
   console.log('\n2. Create tasting and pick wines');
   const today = localDate();
-  ev = await org('createEvent', { date: today });
+  ev = await org('createEvent', { date: today, practice: true });
   check('createEvent returns id, 4-digit PIN, link token', ev.eventId && /^\d{4}$/.test(String(ev.pin)) && ev.joinToken, JSON.stringify(ev));
-  check('listEvents includes it', (await org('listEvents')).some(e => e.eventId === ev.eventId));
+  check('created as a practice tasting', ev.isPractice === true, String(ev.isPractice));
+  const listed = (await org('listEvents')).find(e => e.eventId === ev.eventId);
+  check('listEvents includes it, marked practice', !!listed && listed.isPractice === true, JSON.stringify(listed));
   let adm = await org('getEventAdmin', { eventId: ev.eventId });
   check('new tasting: status setup, no wines', adm.status === 'setup' && adm.wines.length === 0);
   check('new tasting: one wine at a time by default', adm.currentPosition === 1, String(adm.currentPosition));
