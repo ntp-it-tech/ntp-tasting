@@ -102,7 +102,7 @@ function adminGetQuiz(ctx) {
 function adminSaveQuiz(p, ctx) {
   requireAdmin_(ctx);
   const count = saveQuizSet_('', p.questions);
-  CacheService.getScriptCache().remove('quizNat');
+  CacheService.getScriptCache().removeAll(['quizNat', 'quizPublic']);
   return Object.assign({ saved: count }, adminGetQuiz(ctx));
 }
 
@@ -242,4 +242,25 @@ function submitQuizAnswer(p, ctx) {
     appendRows_('QuizAnswers', [{ eventId: ev.eventId, questionId: q.questionId, tasterId: p.tasterId, choice, timestamp: new Date() }]);
   });
   return { saved: true, choice };
+}
+
+// ---------- Standalone quiz (docs/quiz.html) ----------
+
+/**
+ * Public: the season's national questions with their answers, for the try-it-yourself page anyone can open
+ * (decided Dec 28 2026). Nothing is recorded, so it never touches QuizAnswers or the national % correct.
+ * Cached 10 min (cleared by adminSaveQuiz); topic stays out, as on phones.
+ */
+function publicQuiz() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('quizPublic');
+  if (hit) return JSON.parse(hit);
+  const questions = readTable_('QuizQuestions').filter(r => !r.eventId)
+    .sort((a, b) => Number(a.position) - Number(b.position)).map(quizQuestion_)
+    .filter(q => q.question && q.choices.length >= 2 && q.answer)
+    .map(q => ({ question: q.question, choices: q.choices, answer: q.answer, difficulty: q.difficulty,
+                 points: q.points, explanation: q.explanation, source: q.source }));
+  const out = { theme: CONFIG.SCORE_SHEET_THEME, questions };
+  try { cache.put('quizPublic', JSON.stringify(out), 600); } catch (e) { /* over the 100 KB cache limit: just don't cache */ }
+  return out;
 }

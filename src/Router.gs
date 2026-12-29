@@ -33,6 +33,9 @@ const ACTIONS = {
   // WordPress MemberPress signup → Organizers (checked by MEMBERPRESS_SECRET, see MemberPress.gs)
   memberpressSignup:    { fn: p => memberpressSignup(p),                auth: 'public' },
 
+  // Standalone theme quiz anyone can try (docs/quiz.html); answers are not recorded
+  publicQuiz:           { fn: () => publicQuiz(),                       auth: 'public' },
+
   // Organizer actions
   listWines:     { fn: (p, ctx) => listWines(),          auth: 'organizer' },
   listEvents:    { fn: (p, ctx) => listEvents(ctx),      auth: 'organizer' },

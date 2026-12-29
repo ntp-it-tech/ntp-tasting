@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NTP theme quiz — try it yourself</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .sq-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+    .sq-levels button { margin: 0; }
+    .sq-levels button.picked, .sq-count button.picked { background: var(--wine); color: #fff; }
+    .sq-count { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+    .sq-count button { margin: 0; }
+    .sq-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 15px; }
+    .sq-bar { height: 6px; background: var(--line); border-radius: 3px; margin: 6px 0 12px; overflow: hidden; }
+    .sq-bar span { display: block; height: 100%; background: var(--wine); transition: width .3s; }
+    #question { font-size: 21px; line-height: 1.3; margin: 4px 0 8px; }
+    .sq-choices button { display: block; width: 100%; text-align: left; margin: 8px 0; }
+    .sq-choices button b { margin-right: 8px; }
+    .sq-choices button:disabled { opacity: 1; cursor: default; }
+    .sq-choices button.right { background: #e6f4ea; color: #1f5c2e; border-color: #1f7a3a; font-weight: 600; }
+    .sq-choices button.wrong { background: #fdecef; color: #8c1028; border-color: #b00020; }
+    .sq-feedback { border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+    .sq-feedback.ok { background: #e6f4ea; color: #1f5c2e; }
+    .sq-feedback.no { background: #fdecef; color: #8c1028; }
+    .sq-feedback p { margin: 6px 0 0; color: var(--ink); }
+    .sq-big { font-size: 34px; font-weight: 700; color: var(--wine); margin: 4px 0; }
+    .sq-review li { margin: 8px 0; }
+    .error { color: #b00020; }
+    .sq-levels button.picked .muted { color: #fff; opacity: .8; }
+    main a { color: var(--wine); }
+  </style>
+</head>
+<body>
+<header>Theme quiz</header>
+<main>
+  <section id="loading">
+    <p class="muted">Loading the quiz…</p>
+  </section>
+
+  <section id="start" hidden>
+    <h2>Try the NTP theme quiz</h2>
+    <p id="theme" class="muted"></p>
+    <div class="card">
+      <b>Pick a level</b>
+      <div class="sq-levels" id="levels"></div>
+      <b style="display:block;margin-top:12px">How many questions?</b>
+      <div class="sq-count" id="counts"></div>
+      <button id="go">Start the quiz</button>
+    </div>
+    <p class="muted">Just for fun: nothing is saved or sent anywhere, and no sign-in is needed. Play as often as you like; the questions come in a new order each time.</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="sq-meta"><span id="progress"></span><span id="scoreNow"></span></div>
+    <div class="sq-bar"><span id="bar"></span></div>
+    <div class="card">
+      <div class="muted" id="qInfo"></div>
+      <h3 id="question"></h3>
+      <div class="sq-choices" id="choices"></div>
+      <div id="feedback"></div>
+      <button id="next" hidden>Next question</button>
+    </div>
+    <p><a href="#" id="quit">Stop and choose another level</a></p>
+  </section>
+
+  <section id="done" hidden>
+    <h2>Your score</h2>
+    <div class="card">
+      <div class="sq-big" id="final"></div>
+      <div id="finalPts"></div>
+      <p id="finalMsg"></p>
+      <button id="again">Play again</button>
+      <button class="secondary" id="other">Choose another level</button>
+    </div>
+    <details class="card" id="reviewBox">
+      <summary>Questions you missed</summary>
+      <ol class="sq-review" id="review"></ol>
+    </details>
+  </section>
+
+  <section id="empty" hidden>
+    <h2>The quiz isn't ready yet</h2>
+    <p>This season's theme quiz questions haven't been loaded. Please check back later.</p>
+  </section>
+
+  <p class="error" id="err" hidden></p>
+</main>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script>
+const LEVELS = ['Easy', 'Medium', 'Difficult'];
+let all = [], level = 'Mixed', count = 10, deck = [], at = 0, right = 0, pts = 0, maxPts = 0, missed = [];
+
+function show(id) { ['loading', 'start', 'play', 'done', 'empty'].forEach(s => $('#' + s).hidden = s !== id); window.scrollTo(0, 0); }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pool() { return level === 'Mixed' ? all : all.filter(q => q.difficulty === level); }
+function num(v) { return v === '' || v == null ? 0 : Number(v) || 0; }
+function ptsText(n) { return `${n} point${n == 1 ? '' : 's'}`; }
+
+function renderStart() {
+  const opts = [['Mixed', all.length]].concat(LEVELS.map(l => [l, all.filter(q => q.difficulty === l).length]).filter(o => o[1]));
+  if (!opts.some(o => o[0] === level)) level = 'Mixed';
+  $('#levels').innerHTML = opts.map(([l, n]) =>
+    `<button class="secondary${l === level ? ' picked' : ''}" data-level="${l}">${l} <span class="muted">(${n})</span></button>`).join('');
+  const n = pool().length, choices = [5, 10, 20].filter(c => c < n).concat([n]);
+  if (!choices.includes(count)) count = choices.includes(10) ? 10 : n;
+  $('#counts').innerHTML = choices.map(c =>
+    `<button class="secondary${c === count ? ' picked' : ''}" data-count="${c}">${c === n ? `All ${n}` : c}</button>`).join('');
+}
+$('#levels').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) { level = b.dataset.level; count = 10; renderStart(); } });
+$('#counts').addEventListener('click', e => { const b = e.target.closest('[data-count]'); if (b) { count = Number(b.dataset.count); renderStart(); } });
+
+function start() {
+  deck = shuffle(pool()).slice(0, count);
+  at = 0; right = 0; pts = 0; missed = [];
+  maxPts = deck.reduce((s, q) => s + num(q.points), 0);
+  show('play'); renderQuestion();
+}
+$('#go').onclick = start;
+$('#again').onclick = start;
+$('#other').onclick = () => { renderStart(); show('start'); };
+$('#quit').onclick = e => { e.preventDefault(); renderStart(); show('start'); };
+
+function renderQuestion() {
+  const q = deck[at];
+  $('#progress').textContent = `Question ${at + 1} of ${deck.length}`;
+  $('#scoreNow').textContent = `${right} correct` + (maxPts ? ` · ${ptsText(pts)}` : '');
+  $('#bar').style.width = Math.round(at / deck.length * 100) + '%';
+  $('#qInfo').textContent = [q.difficulty, num(q.points) ? ptsText(num(q.points)) : ''].filter(Boolean).join(' · ');
+  $('#question').textContent = q.question;
+  $('#choices').innerHTML = q.choices.map(c =>
+    `<button class="secondary" data-choice="${c.letter}"><b>${c.letter}</b>${esc(c.text)}</button>`).join('');
+  $('#feedback').innerHTML = '';
+  $('#next').hidden = true;
+}
+
+$('#choices').addEventListener('click', e => {
+  const b = e.target.closest('[data-choice]'); if (!b || b.disabled) return;
+  const q = deck[at], ok = b.dataset.choice === q.answer;
+  document.querySelectorAll('#choices button').forEach(x => {
+    x.disabled = true;
+    if (x.dataset.choice === q.answer) x.classList.add('right');
+    else if (x === b) x.classList.add('wrong');
+  });
+  const ans = q.choices.find(c => c.letter === q.answer);
+  if (ok) { right++; pts += num(q.points); } else missed.push({ q, picked: b.dataset.choice });
+  $('#feedback').innerHTML = `<div class="sq-feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '🎉 Correct!' : `Not quite. The answer is ${esc(q.answer)}: ${esc(ans ? ans.text : '')}`}</b>
+    ${q.explanation ? `<p>${esc(q.explanation)}</p>` : ''}${q.source ? `<p class="muted">Source: ${esc(q.source)}</p>` : ''}</div>`;
+  $('#scoreNow').textContent = `${right} correct` + (maxPts ? ` · ${ptsText(pts)}` : '');
+  $('#next').textContent = at + 1 < deck.length ? 'Next question' : 'See your score';
+  $('#next').hidden = false;
+  $('#next').focus();
+});
+$('#next').onclick = () => { at++; if (at < deck.length) renderQuestion(); else finish(); };
+
+function finish() {
+  const pct = Math.round(right / deck.length * 100);
+  $('#final').textContent = `${right} of ${deck.length} correct`;
+  $('#finalPts').textContent = maxPts ? `${pts} of ${ptsText(maxPts)}` : '';
+  $('#finalMsg').textContent = pct === 100 ? 'A perfect score. Bravo!' : pct >= 70 ? 'Very well done!'
+    : pct >= 40 ? 'Not bad at all. Try again for a better score.' : 'A good start. Every round teaches you something new.';
+  $('#finalMsg').insertAdjacentHTML('beforeend', ` <span class="muted">(${level === 'Mixed' ? 'Mixed levels' : level})</span>`);
+  $('#reviewBox').hidden = !missed.length;
+  $('#reviewBox').open = false;
+  $('#review').innerHTML = missed.map(({ q, picked }) => {
+    const ans = q.choices.find(c => c.letter === q.answer);
+    return `<li>${esc(q.question)}<br><span class="muted">You answered ${esc(picked)}. Answer: <b>${esc(q.answer)}</b> ${esc(ans ? ans.text : '')}</span></li>`;
+  }).join('');
+  show('done');
+}
+
+(async () => {
+  try {
+    const d = await api('publicQuiz', {}, { quiet: true });
+    all = d.questions || [];
+    $('#theme').textContent = d.theme ? `${d.theme} · ${all.length} question${all.length === 1 ? '' : 's'}` : '';
+    if (!all.length) return show('empty');
+    renderStart(); show('start');
+  } catch (e) {
+    $('#loading').hidden = true;
+    $('#err').textContent = e.message || 'Could not load the quiz.';
+    $('#err').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
