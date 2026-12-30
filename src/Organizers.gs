@@ -70,8 +70,11 @@ function adminSaveOrganizer(p, ctx) {
     if (wantsTest) { chapter = createTestChapter_(name); chapterId = chapter.chapterId; }
     if (wantsNew) { chapter = findOrCreateChapter_(newChapterName); chapterId = chapter.chapterId; }
     if (!o) {
-      appendRows_('Organizers', [{ email, chapterId, name, active, requestedAt: '', approvedAt: active ? new Date() : '', note: '' }]);
-      return active;
+      // noWelcome: added without an email. approvedAt stays empty, so their card offers "Send welcome email" later.
+      const welcomeNow = active && !p.noWelcome;
+      appendRows_('Organizers', [{ email, chapterId, name, active, requestedAt: '',
+                                   approvedAt: welcomeNow ? new Date() : '', note: welcomeNow ? '' : 'Added by admin, no welcome email' }]);
+      return welcomeNow;
     }
     const first = active && !o.approvedAt;
     moved = String(o.chapterId) !== chapterId;

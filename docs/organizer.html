@@ -44,6 +44,7 @@
       <label for="addName">Name</label><input id="addName" maxlength="60">
       <label for="addEmail">Email</label><input id="addEmail" type="email">
       <label for="addChapter">Chapter</label><select id="addChapter"></select><input class="newChapterName" id="addNewChapter" maxlength="80" placeholder="New chapter name" hidden>
+      <label class="check-line"><input type="checkbox" id="addNoWelcome"> Don't send a welcome email (they can still sign in; their card offers Send welcome email later)</label>
       <button id="addOrg">Add and email them</button>
     </details>
 
@@ -774,12 +775,19 @@ $('#admin').addEventListener('click', async e => {
   } catch (err) { msg(err.message, true); }
 });
 
+function addOrgLabel() {   // also edits the label Busy restores, if the button is mid-call
+  const b = $('#addOrg'), t = $('#addNoWelcome').checked ? 'Add without emailing' : 'Add and email them';
+  if (Busy.buttons.has(b)) b.dataset.label = t; else b.textContent = t;
+}
+$('#addNoWelcome').onchange = addOrgLabel;
 $('#addOrg').onclick = async () => {
   try {
     const d = await orgApi('adminSaveOrganizer', { isNew: true, active: true, name: $('#addName').value,
                                                    email: $('#addEmail').value, chapterId: $('#addChapter').value,
-                                                   newChapterName: $('#addNewChapter').value });
+                                                   newChapterName: $('#addNewChapter').value,
+                                                   noWelcome: $('#addNoWelcome').checked });
     $('#addName').value = $('#addEmail').value = $('#addNewChapter').value = '';
+    $('#addNoWelcome').checked = false; addOrgLabel();
     $('#addNewChapter').hidden = true; $('#addOrgBox').open = false;
     adminData = await orgApi('adminListOrganizers');
     renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : 'Organizer added');
