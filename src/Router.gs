@@ -22,6 +22,7 @@ const ACTIONS = {
   adminListOrganizers:  { fn: (p, ctx) => adminListOrganizers(ctx),   auth: 'organizer' },
   adminSaveOrganizer:   { fn: (p, ctx) => adminSaveOrganizer(p, ctx), auth: 'organizer' },
   adminDeleteOrganizer: { fn: (p, ctx) => adminDeleteOrganizer(p, ctx), auth: 'organizer' },
+  adminClearData:       { fn: (p, ctx) => adminClearData(p, ctx),       auth: 'organizer' },   // Clear.gs, admin only
   adminSaveWines:       { fn: (p, ctx) => adminSaveWines(p, ctx),       auth: 'organizer' },
   adminWineSettings:    { fn: (p, ctx) => adminWineSettings(ctx),       auth: 'organizer' },
   adminListOrders:      { fn: (p, ctx) => adminListOrders(ctx),         auth: 'organizer' },

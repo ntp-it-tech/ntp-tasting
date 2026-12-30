@@ -69,6 +69,9 @@ function listEvents(ctx) {
 function createEvent(p, ctx) {
   if (ctx.organizer.isAdmin)
     throw new AppError('The NTP admin manages; they don\'t create tastings. To try one out, sign in as a test-chapter organizer.');
+  const chapterId = String(ctx.organizer.chapterId || '');
+  if (!chapterId || !findOne_('Chapters', c => String(c.chapterId) === chapterId))
+    throw new AppError('Your chapter isn\'t set up yet, so you can\'t create a tasting. Ask the NTP admin to set your chapter.');
   const date = p.date || Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
   const ev = {
     eventId: 'EVT' + Date.now().toString(36).toUpperCase(),

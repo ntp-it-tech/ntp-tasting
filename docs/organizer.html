@@ -140,6 +140,7 @@
       <button class="secondary" id="manageQuiz">Manage quiz (national questions)</button>
       <button class="secondary" id="wineOrders">Wine orders <span id="ordersBadge"></span></button>
       <button class="secondary" id="adminManual">Admin manual</button>
+      <button class="danger" id="clearData" title="Remove every tasting, score, chapter and old sign-in from this server">Clear test data…</button>
     </div>
     <h2 id="eventsTitle">Your tastings</h2>
     <div id="eventList"></div>
@@ -437,6 +438,35 @@ async function openManual(which) {
 }
 $('#orgManual').onclick = () => openManual('organizer');
 $('#adminManual').onclick = () => openManual('admin');
+
+// Clear test data (Clear.gs): preview counts, warn, then the admin types CLEAR.
+$('#clearData').onclick = async () => {
+  try {
+    const c = await orgApi('adminClearData', { preview: true });
+    const tests = c.testOrganizers.length ? c.testOrganizers.join(', ') : 'none';
+    const warning =
+      `THIS WILL REMOVE ALL INFORMATION on ${c.env}.\n\n` +
+      `Removed:\n` +
+      `• ${c.Events} tasting(s), ${c.Tasters} taster(s), ${c.Scores} score(s), their presentations\n` +
+      `• ${c.QuizAnswers} quiz answer(s), ${c.ownQuizQuestions} tasting-own quiz question(s), national stats\n` +
+      `• ${c.Chapters} chapter(s): the Chapters tab is emptied\n` +
+      `• ${c.Orders} wine order(s), ${c.Members} member(s)\n` +
+      `• ${c.sessions} sign-in(s) (everyone but you is signed out)\n` +
+      `• Test organizers: ${tests}\n\n` +
+      `Kept: wines, national quiz questions, ${c.organizersKept} organizer(s), but with NO chapter: ` +
+      `give each one a chapter again in Manage organizers.\n\n` +
+      `A backup of the master sheet is made first.\n\nDo you want to proceed?`;
+    if (!confirm(warning)) return;
+    const typed = prompt(`Last check: type CLEAR to remove all information on ${c.env}.`);
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== 'CLEAR') { msg('Not cleared: you didn\'t type CLEAR', true); return; }
+    const d = await orgApi('adminClearData', { confirm: 'CLEAR' });
+    adminData = { organizers: [], chapters: [] };
+    await loadEvents();
+    msg(`Cleared ${c.env}: ${d.Events} tasting(s), ${d.Chapters} chapter(s), ${d.sessions} sign-in(s), ` +
+        `${d.testOrganizers.length} test organizer(s). Backup saved first.`);
+  } catch (e) { msg(e.message, true); }
+};
 $('#manualClose').onclick = () => { $('#manualOverlay').hidden = true; $('#manualFrame').srcdoc = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#manualOverlay').hidden) $('#manualClose').click(); });
 

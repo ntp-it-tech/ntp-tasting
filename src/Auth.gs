@@ -42,7 +42,7 @@ function verifyCode(p) {
 
   const chapter = findOne_('Chapters', c => c.chapterId === org.chapterId);
   return { session: token, email, name: org.name, chapterId: org.chapterId,
-           chapterName: chapter ? chapter.name : org.chapterId, isAdmin: isAdminEmail_(email) };
+           chapterName: chapter ? chapter.name : (org.chapterId || 'No chapter yet'), isAdmin: isAdminEmail_(email) };
 }
 
 /** Current organizer's profile (the page calls this on load so name/chapter/admin stay current). */
@@ -51,7 +51,7 @@ function me(ctx) {
   const org = findOne_('Organizers', r => lower_(r.email) === lower_(o.email));
   const chapter = findOne_('Chapters', c => c.chapterId === o.chapterId);
   return { email: o.email, name: org ? org.name : '', chapterId: o.chapterId,
-           chapterName: chapter ? chapter.name : o.chapterId, isAdmin: o.isAdmin,
+           chapterName: chapter ? chapter.name : (o.chapterId || 'No chapter yet'), isAdmin: o.isAdmin,
            canCreate: !o.isAdmin };   // the admin manages; they never create tastings
 }
 
