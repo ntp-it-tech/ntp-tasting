@@ -33,7 +33,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `MASTER_DECK_ID` — master Google Slides deck the kit and presentations copy from (for 2027 the tagged 2026 deck as a stand-in; DEV and PROD share it)
 - `ADMIN_EMAIL` — ntp-it@americanwinesociety.net; several admins: comma-separated
 - `ENVIRONMENT` — DEV or PROD
-- `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns)
+- `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns). On DEV, `CONFIG.ORGANIZER_PAGE_URL` adds `?server=dev` (Dec 31 2026): the live page talks to PROD, so DEV's emails (welcome, "Website approval received (DEV)" → #admin) opened PROD
 - `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now help@ntp-it.on.spiceworks.com (the Spiceworks help desk's email address, set on DEV and PROD Dec 28 2026); its web address https://ntp-it.on.spiceworks.com also works — just change the property. Also on walkthrough slides "Organizers sign in with a code" (screenshot) and "Questions?" (Help: line) — update them if it changes
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
 - `MEMBERPRESS_SECRET` — shared secret in the WordPress snippet's request body (`makeMemberPressSecret`); without it MemberPress signups are refused. Exact name, no spaces (an old `MP_SECRET` is unused — delete it)

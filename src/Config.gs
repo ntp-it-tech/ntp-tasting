@@ -27,7 +27,14 @@ const CONFIG = {
   get ENVIRONMENT()           { return PROPS.getProperty('ENVIRONMENT'); },
   // "Theme" on the printed Wine Evaluation Chart. Script Property SCORE_SHEET_THEME overrides (e.g. next season).
   get SCORE_SHEET_THEME()     { return PROPS.getProperty('SCORE_SHEET_THEME') || 'NTP 2027'; },
-  get ORGANIZER_PAGE_URL()    { return String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim(); },
+  // Links in emails. On DEV they carry ?server=dev: the live page talks to PROD, so a plain link from a DEV email
+  // opened PROD's Manage organizers / sign-in (found Dec 31 2026).
+  get ORGANIZER_PAGE_URL() {
+    const url = String(PROPS.getProperty('ORGANIZER_PAGE_URL') || '').trim();
+    if (!url || PROPS.getProperty('ENVIRONMENT') !== 'DEV' || /[?&]server=/.test(url)) return url;
+    const [base, hash] = url.split('#');
+    return base + (base.includes('?') ? '&' : '?') + 'server=dev' + (hash !== undefined ? '#' + hash : '');
+  },
   get HELP_CONTACT()          { return String(PROPS.getProperty('HELP_CONTACT') || '').trim(); },
   get ORGANIZER_SIGNUP_URL()  { return String(PROPS.getProperty('ORGANIZER_SIGNUP_URL') || '').trim(); },
 
