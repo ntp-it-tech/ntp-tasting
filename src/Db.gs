@@ -102,6 +102,9 @@ function updateRow_(name, rowObj, changes) {
 function deleteRows_(name, predicate) {
   const sh = sheet_(name);
   const rows = readTable_(name).filter(predicate).map(r => r._row).sort((a, b) => b - a);
+  // Sheets refuses to delete every row below the frozen header ("not possible to delete all non-frozen rows"),
+  // e.g. deleting the only tasting after Clear test data. Keep one blank row at the bottom.
+  if (rows.length && rows.length >= sh.getMaxRows() - sh.getFrozenRows()) sh.insertRowAfter(sh.getMaxRows());
   for (let i = 0; i < rows.length; ) {
     let j = i;
     while (j + 1 < rows.length && rows[j + 1] === rows[j] - 1) j++;
