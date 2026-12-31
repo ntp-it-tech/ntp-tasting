@@ -11,7 +11,9 @@
  *    (ADMIN_EMAIL is told, to catch misspellings). Other text → loose name match (chapterFromNote_) or none.
  *  - chapter found and Script Property MEMBERPRESS_AUTO_APPROVE = TRUE → active = TRUE, approvedAt empty;
  *    processApprovals welcomes them within 10 minutes (same as ticking `active` in the sheet).
- *  - otherwise → pending request (active = FALSE) and ADMIN_EMAIL is told.
+ *  - otherwise → pending request (active = FALSE).
+ * Every signup received (approved, pending or exists) sends ADMIN_EMAIL one acknowledgment:
+ * "Website approval received (DEV|PROD): …" saying what was inserted (signupAckSubject_ / signupAckBody_).
  * An email already in Organizers is never changed (an admin may have deactivated it on purpose).
  * Test addresses (ntptest+<anything>@example.com, as testMemberPressSignup uses) never send email.
  */
@@ -48,28 +50,46 @@ function memberpressSignup(p) {
   });
   const { result, chapter, created } = out;
 
-  if (!quiet && CONFIG.ADMIN_EMAILS.length && (result === 'pending' || created)) {
-    const how = CONFIG.ORGANIZER_PAGE_URL
-      ? `sign in at ${CONFIG.ORGANIZER_PAGE_URL}#admin → Manage organizers.`
-      : 'open Manage organizers on the organizer page.';
-    const subject = result === 'pending'
-      ? `Organizer registered on the website: ${name} (${chapter ? chapter.name : 'chapter not matched'})`
-      : `New chapter "${chapter.name}" created by a website registration (${name})`;
-    sendMail_(CONFIG.ADMIN_EMAILS.join(','), subject,
-      `${name} <${email}> registered as an organizer through MemberPress.\n\n` +
-      `Chapter typed: ${chapterText || '(none)'}\n` +
-      `Matched to: ${chapter ? chapter.name + ' (' + chapter.chapterId + ')' + (created ? ' — NEW chapter, created now' : '') : 'no chapter — pick one when approving'}\n` +
-      (result === 'pending'
-        ? '\nTo approve: ' + how +
-          '\nOr tick "active" on their row in the Organizers tab of the master sheet (they are emailed within 10 minutes).'
-        : '\nThey are approved and get their welcome email within 10 minutes.') +
-      (created
-        ? '\n\nIf the chapter name is misspelled or the chapter already exists under another name, fix it in the ' +
-          'Chapters tab (rename it), or move them to the right chapter in Manage organizers: ' + how
-        : ''));
+  // One acknowledgment to the admin(s) for every signup received (Dec 30 2026): what was inserted, and what's next.
+  if (!quiet && CONFIG.ADMIN_EMAILS.length) {
+    try { sendMail_(CONFIG.ADMIN_EMAILS.join(','), signupAckSubject_(result, name, chapter, created),
+                    signupAckBody_(result, name, email, chapterText, chapter, created)); }
+    catch (e) { console.error('memberpressSignup: admin email failed: ' + e); }   // the row is saved anyway
   }
   console.log(`memberpressSignup ${email}: ${result}${chapter ? ' → ' + chapter.chapterId : ''}${created ? ' (new chapter ' + chapter.name + ')' : ''}`);
-  return { result, chapterId: chapter ? chapter.chapterId : null, newChapter: created };
+  return { result, chapterId: chapter ? chapter.chapterId : null, newChapter: created, server: CONFIG.ENVIRONMENT };
+}
+
+/** Subject of the admin acknowledgment, e.g. "Website approval received (PROD): Jane Doe added to Hudson MA". */
+function signupAckSubject_(result, name, chapter, created) {
+  const env = CONFIG.ENVIRONMENT || '?';
+  const what = result === 'exists' ? `${name} is already an organizer, nothing changed`
+    : result === 'approved' ? `${name} added to ${chapter.name}${created ? ' (new chapter)' : ''}`
+    : `${name} added as a pending request (${chapter ? chapter.name + (created ? ', new chapter' : '') : 'chapter not matched'})`;
+  return `Website approval received (${env}): ${what}`;
+}
+
+function signupAckBody_(result, name, email, chapterText, chapter, created) {
+  const env = CONFIG.ENVIRONMENT || '?';
+  const how = CONFIG.ORGANIZER_PAGE_URL
+    ? `sign in at ${CONFIG.ORGANIZER_PAGE_URL}#admin → Manage organizers.`
+    : 'open Manage organizers on the organizer page.';
+  const head = `The ${env} scoring app received the approval of ${name} <${email}> from the NTP website.\n\n`;
+  if (result === 'exists')
+    return head + 'This email address is already in the Organizers tab, so nothing was inserted or changed ' +
+      '(someone deactivated on purpose stays deactivated). To change their chapter or reactivate them: ' + how;
+  return head +
+    `Inserted into the Organizers tab: ${result === 'approved' ? 'active' : 'pending (not active yet)'}.\n` +
+    `Chapter typed: ${chapterText || '(none)'}\n` +
+    `Matched to: ${chapter ? chapter.name + ' (' + chapter.chapterId + ')' + (created ? ' — NEW chapter, created now' : '') : 'no chapter — pick one when approving'}\n` +
+    (result === 'pending'
+      ? '\nTo approve: ' + how +
+        '\nOr tick "active" on their row in the Organizers tab of the master sheet (they are emailed within 10 minutes).'
+      : '\nNothing to do: they get their welcome email within 10 minutes.') +
+    (created
+      ? '\n\nIf the chapter name is misspelled or the chapter already exists under another name, fix it in the ' +
+        'Chapters tab (rename it), or move them to the right chapter in Manage organizers: ' + how
+      : '');
 }
 
 /**

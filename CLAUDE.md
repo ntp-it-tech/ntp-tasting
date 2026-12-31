@@ -44,7 +44,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `BACKUP_FOLDER_ID` — Drive folder of master-sheet backups (made on first use); `BACKUP_KEEP_DAYS` — days to keep them (default 30); `LAST_BACKUP_AT` — written by each backup, read by checkSetup
 
 ## Admin
-- Admins: the email(s) in Script Property **`ADMIN_EMAIL`** (now ntp-it@americanwinesociety.net; case doesn't matter). **Several admins** (Dec 28 2026, to share the work): a comma list (`,` `;` or spaces), `CONFIG.ADMIN_EMAILS` in Config.gs; all are full admins and all get the admin notice emails (MemberPress "Organizer registered…" / "New chapter…"). checkSetup lists them and warns when one has no active Organizers row. `isAdminEmail_` in Auth.gs; `me`/`verifyCode` return `isAdmin`, and admin actions call `requireAdmin_`.
+- Admins: the email(s) in Script Property **`ADMIN_EMAIL`** (now ntp-it@americanwinesociety.net; case doesn't matter). **Several admins** (Dec 28 2026, to share the work): a comma list (`,` `;` or spaces), `CONFIG.ADMIN_EMAILS` in Config.gs; all are full admins and all get the admin notice emails (MemberPress "Website approval received (DEV|PROD): …"). checkSetup lists them and warns when one has no active Organizers row. `isAdminEmail_` in Auth.gs; `me`/`verifyCode` return `isAdmin`, and admin actions call `requireAdmin_`.
 - The admin signs in like any organizer (email + code), so they also need an **active Organizers row** with a valid chapterId (only used for signing in).
 - Signed in, the admin is labelled **NTP Admin — <name>** in the header (never a chapter name; "organizer" means a chapter organizer). Admin buttons sit in an **NTP admin** box at the top of the tastings screen.
 - **The admin only manages; they never create or run tastings** (decided Dec 2026 — no TEST-chapter exception). Their list shows every chapter's tastings (chapter name, "(test)"); opening one is read only (wines, Results, quiz tallies, Delete) — `getEventAdmin.canRun` false → body class `read-only` hides `.run-only` parts; `me.canCreate` false hides the create box. To try a tasting out, sign in as a test-chapter organizer (not the admin). Server: `createEvent` refuses the admin; `requireRunEvent_` / `canRunEvent_` (Auth.gs) on setWines, setStatus, setCurrentWine, setRevealed, newJoinLink, enterScores, getKit, openPresentation, saveEventQuiz, setQuizLive.
@@ -139,17 +139,28 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
         'email' => $user->user_email, 'first' => $user->first_name, 'last' => $user->last_name, 'chapter' => $chapter]),
       'timeout' => 15,
     ]);
-    error_log('NTP organizer approve → ' . ($isTest ? 'DEV' : 'PROD') . ': ' .
-      (is_wp_error($res) ? $res->get_error_message() : wp_remote_retrieve_body($res)));
+    $server = $isTest ? 'DEV' : 'PROD';
+    $reply  = is_wp_error($res) ? 'ERROR: ' . $res->get_error_message() : wp_remote_retrieve_body($res);
+    error_log('NTP organizer approve → ' . $server . ': ' . $reply);
+    // Tell the NTP admin mailbox the approval was sent (the app sends its own "received" email).
+    wp_mail('ntp-it@americanwinesociety.net',
+      '[NTP website] Approval of ' . $user->user_email . ' sent to the ' . $server . ' scoring app',
+      "The NTP website approved an organizer and sent them to the $server scoring app.\n\n" .
+      "Name: {$user->first_name} {$user->last_name}\nEmail: {$user->user_email}\nChapter typed: $chapter\n\n" .
+      "Scoring app's reply: $reply\n\n" .
+      "The scoring app emails separately when it has added them (subject starts \"[NTP-IT] Website approval received\"). " .
+      "No such email? Check the reply above and the WordPress debug log.");
   });
   ```
+  Two emails per approval (Dec 30 2026), both to ntp-it: the snippet's `wp_mail` "[NTP website] Approval of <email> sent to the DEV|PROD scoring app" (with the app's reply; needs the site's mail sending to work), and the app's acknowledgment "[NTP-IT] Website approval received (DEV|PROD): …". Only one arriving = the request was lost or refused between them.
   Never `'blocking' => false`: WordPress then drops the request before it reaches Google (that was the first bug). The hook is the approval, not MemberPress's signup — sending at signup too would create a pending row and the approval would then get `exists`. A new test address must be added to the `preg_match`, or it goes to PROD. If a secret is changed in Script Properties, change it in the snippet too.
 - Server: public action `memberpressSignup`, checked by Script Property `MEMBERPRESS_SECRET` (create/show with `makeMemberPressSecret`; DEV and PROD get different values, and the snippet must carry the value for the server it points at). Wrong/missing secret → "Not allowed". Chapter (`chapterForSignup_`, inside the lock):
   - exact chapterId → that chapter.
-  - **"Name ST"** (ends in a US state/territory or Canadian province code; `chapterNameFromSignup_` tidies it: "hudson, ma" / "AWS Hudson Chapter MA" → "Hudson MA") → the chapter with that name (case, spaces, punctuation ignored), or a **new chapter** `CH-XXXXXX` created on the spot. ADMIN_EMAIL gets "New chapter … created" so misspellings can be fixed (rename in the Chapters tab, or move the organizer in Manage organizers). Same name but chapter inactive → no chapter (pending).
+  - **"Name ST"** (ends in a US state/territory or Canadian province code; `chapterNameFromSignup_` tidies it: "hudson, ma" / "AWS Hudson Chapter MA" → "Hudson MA") → the chapter with that name (case, spaces, punctuation ignored), or a **new chapter** `CH-XXXXXX` created on the spot. ADMIN_EMAIL's acknowledgment says "NEW chapter" so misspellings can be fixed (rename in the Chapters tab, or move the organizer in Manage organizers). Same name but chapter inactive → no chapter (pending).
   - other text → loose match (`chapterFromNote_`: a Chapters-tab name inside the text), else none. Test chapters (TEST…) never match.
   - Chapter found/created **and** `MEMBERPRESS_AUTO_APPROVE` = TRUE → `active` TRUE, `approvedAt` empty → `processApprovals` sends the welcome within 10 min.
-  - Otherwise (no chapter, or auto-approve off) → pending request (`active` FALSE, `note` = "MemberPress signup — chapter: …") and ADMIN_EMAIL gets "Organizer registered on the website…"; pick the chapter and approve in **Manage organizers**.
+  - Otherwise (no chapter, or auto-approve off) → pending request (`active` FALSE, `note` = "MemberPress signup — chapter: …"); pick the chapter and approve in **Manage organizers**.
+  - Every signup received (approved, pending or `exists`) sends ADMIN_EMAIL one acknowledgment, "Website approval received (DEV|PROD): <name> added to <chapter>" / "…added as a pending request…" / "…already an organizer, nothing changed", with the chapter typed and matched, "NEW chapter" when one was created, and what to do next (`signupAckSubject_` / `signupAckBody_`; Dec 30 2026, replaced the separate "Organizer registered…" and "New chapter … created" emails). A failed email is logged; the row is still saved. The reply also carries `server`.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
 - Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays; the snippet sends it to DEV), approve in New User Approve, check DEV's Organizers row.
 - Test on DEV: `testMemberPressSignup` in the editor (17 checks, incl. creating chapter "Zzqtest Town MA" and deleting it; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists` (+ "new chapter …").
