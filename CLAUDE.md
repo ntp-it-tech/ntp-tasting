@@ -49,7 +49,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Signed in, the admin is labelled **NTP Admin — <name>** in the header (never a chapter name; "organizer" means a chapter organizer). Admin buttons sit in an **NTP admin** box at the top of the tastings screen.
 - **The admin only manages; they never create or run tastings** (decided Dec 2026 — no TEST-chapter exception). Their list shows every chapter's tastings (chapter name, "(test)"); opening one is read only (wines, Results, quiz tallies, Delete) — `getEventAdmin.canRun` false → body class `read-only` hides `.run-only` parts; `me.canCreate` false hides the create box. To try a tasting out, sign in as a test-chapter organizer (not the admin). Server: `createEvent` refuses the admin; `requireRunEvent_` / `canRunEvent_` (Auth.gs) on setWines, setStatus, setCurrentWine, setRevealed, newJoinLink, enterScores, getKit, openPresentation, saveEventQuiz, setQuizLive.
 - Admin-only on the organizer page: **Manage organizers** (approve/reject requests, add, change chapter, deactivate, remove; `#admin`), **Manage wines** (incl. spreadsheet import, Shopify SKUs, full-case SKUs), **Wine orders** (Shopify). The admin can also open (read only) and delete any chapter's tastings (`requireOwnEvent_`).
-- Admin gets the "Organizer request" emails.
+- Admin(s) get the app's "Website approval received (DEV|PROD): …" email for every website approval (MemberPress section); the WordPress side sends its own (New User Approve "User Approval" at signup).
 - Adding an admin: active Organizers row (Manage organizers → Add an organizer manually) + their address appended to `ADMIN_EMAIL`; they sign out and in. Admin manual section 10 "Add an admin, or hand over the role".
 - Handing over: add the new person to `ADMIN_EMAIL` (remove the old one when they step down), make sure they have an active Organizers row, and have them sign out and in again. Set `ADMIN_EMAIL` separately in the PROD project.
 
@@ -263,7 +263,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 | /dev (test deployment) URL from pages | /dev requires the caller to be signed in as an editor | always use /exec; update the version instead |
 | VS Code tasks won't run, banner "Restricted Mode" | folder not trusted | click Manage → Trust |
 | Sign-in code doesn't arrive | spam folder, or 5 requests/hour/email rate limit | wait an hour or check spam |
-| Organizer can't sign in | `active` not boolean TRUE, or chapterId not in Chapters | fix the row; checkSetup flags this |
+| Organizer can't sign in | `active` not boolean TRUE (a missing chapter no longer blocks sign-in: they see "No chapter yet" and `createEvent` refuses) | fix the row / approve in Manage organizers; checkSetup flags chapterIds not in Chapters |
 
 ## Not built yet (next steps, roughly in order)
 1. Full test of the tasting flow on DEV (create → wines → open → score → reveal → stats)

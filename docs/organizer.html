@@ -375,7 +375,7 @@ async function start() {
     $('#eventsTitle').textContent = me.isAdmin ? 'All chapters\' tastings' : 'Your tastings';
     await loadEvents();
     if (me.isAdmin) location.hash === '#admin' ? openAdmin() : refreshPendingBadge();
-    // An #admin link (e.g. from an "Organizer request" email) opened while signed in as someone else: say so, don't silently ignore it.
+    // An #admin link (e.g. from a "Website approval received" email) opened while signed in as someone else: say so, don't silently ignore it.
     $('#notAdmin').hidden = me.isAdmin || location.hash !== '#admin';
     $('#notAdminWho').textContent = me.email;
     if (me.isAdmin) orgApi('adminListOrders', {}, { quiet: true }).then(d => { ordersData = d; renderOrders(); }).catch(() => {});
