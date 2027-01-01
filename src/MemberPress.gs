@@ -85,7 +85,10 @@ function signupAckBody_(result, name, email, chapterText, chapter, created) {
     (result === 'pending'
       ? '\nTo approve: ' + how +
         '\nOr tick "active" on their row in the Organizers tab of the master sheet (they are emailed within 10 minutes).'
-      : '\nNothing to do: they get their welcome email within 10 minutes.') +
+      : welcomeHeld_()
+        ? '\nWelcome emails are on hold on this server (Script Property HOLD_WELCOME_EMAILS = TRUE): they are ' +
+          'approved but not emailed yet. When you remove it, everyone waiting gets their welcome within 10 minutes.'
+        : '\nNothing to do: they get their welcome email within 10 minutes.') +
     (created
       ? '\n\nIf the chapter name is misspelled or the chapter already exists under another name, fix it in the ' +
         'Chapters tab (rename it), or move them to the right chapter in Manage organizers: ' + how

@@ -68,6 +68,8 @@ function checkSetup() {
     'Set it to the WordPress Organizer Registration page.');
   else if (!/^https:\/\/\S+$/.test(signup)) warn('ORGANIZER_SIGNUP_URL should be a web address starting https:// (it is "' + signup + '").');
   else ok('ORGANIZER_SIGNUP_URL = ' + signup + ' (sign-in page "Register" link)');
+  if (isTrue_(props.HOLD_WELCOME_EMAILS)) warn('HOLD_WELCOME_EMAILS is TRUE: organizers are approved but not sent the ' +
+    '"You are now an NTP tasting organizer" email. Delete the property when the season opens; everyone waiting is welcomed within 10 minutes.');
 
   // ---------- Master spreadsheet ----------
   let ss = null;

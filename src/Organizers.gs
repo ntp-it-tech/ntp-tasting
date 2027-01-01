@@ -43,7 +43,7 @@ function adminListOrganizers(ctx) {
     welcomed: !!o.approvedAt,   // false = active but never sent the welcome email (e.g. typed into the sheet by hand)
     requestedAt: o.requestedAt instanceof Date ? o.requestedAt.toISOString() : '',
   }));
-  return { organizers, chapters };
+  return { organizers, chapters, welcomeHeld: welcomeHeld_() };
 }
 
 /** Add (isNew) or update an organizer: name, chapter, active. Sends the welcome email the first time they become active. */
@@ -63,6 +63,7 @@ function adminSaveOrganizer(p, ctx) {
   if (email === lower_(ctx.organizer.email) && !active) throw new AppError('You can\'t deactivate yourself');
 
   let moved = false;
+  const hold = welcomeHeld_();   // HOLD_WELCOME_EMAILS: approve as usual, email nobody (approvedAt stays empty)
   const welcome = withLock_(() => {
     const o = findOne_('Organizers', r => lower_(r.email) === email);
     if (p.isNew && o) throw new AppError('That email is already listed');
@@ -71,12 +72,13 @@ function adminSaveOrganizer(p, ctx) {
     if (wantsNew) { chapter = findOrCreateChapter_(newChapterName); chapterId = chapter.chapterId; }
     if (!o) {
       // noWelcome: added without an email. approvedAt stays empty, so their card offers "Send welcome email" later.
-      const welcomeNow = active && !p.noWelcome;
+      const welcomeNow = active && !p.noWelcome && !hold;
       appendRows_('Organizers', [{ email, chapterId, name, active, requestedAt: '',
-                                   approvedAt: welcomeNow ? new Date() : '', note: welcomeNow ? '' : 'Added by admin, no welcome email' }]);
+                                   approvedAt: welcomeNow ? new Date() : '',
+                                   note: welcomeNow ? '' : active && !p.noWelcome ? 'Added by admin, welcome email held' : 'Added by admin, no welcome email' }]);
       return welcomeNow;
     }
-    const first = active && !o.approvedAt;
+    const first = active && !o.approvedAt && !hold;
     moved = String(o.chapterId) !== chapterId;
     updateRow_('Organizers', o, Object.assign({ name, chapterId, active }, first ? { approvedAt: new Date() } : {}));
     return first;
@@ -84,7 +86,8 @@ function adminSaveOrganizer(p, ctx) {
 
   if (!active || moved) endSessions_(email);   // deactivated, or moved chapter: sign them out so it takes effect now
   if (welcome) sendWelcome_(email, name, chapter.name);
-  return { saved: true, welcomed: welcome, chapterName: chapter.name, newChapter: wantsNew };
+  return { saved: true, welcomed: welcome, held: hold && active && !p.noWelcome && !welcome,
+           chapterName: chapter.name, newChapter: wantsNew };
 }
 
 /** Remove an organizer row entirely. With { reject: true } (a pending request) the person is emailed that they weren't approved. */
@@ -105,8 +108,11 @@ function adminDeleteOrganizer(p, ctx) {
 
 // ---------- Trigger ----------
 
-/** Runs every 10 minutes (installTriggers): welcomes requests approved by ticking `active` in the sheet. */
+/** Runs every 10 minutes (installTriggers): welcomes requests approved by ticking `active` in the sheet.
+ *  While Script Property HOLD_WELCOME_EMAILS is TRUE it sends nothing; those rows keep approvedAt empty,
+ *  so the first run after it is turned off welcomes them all. */
 function processApprovals() {
+  if (welcomeHeld_()) { console.log('processApprovals: HOLD_WELCOME_EMAILS is on, no welcome emails sent.'); return; }
   const chapters = Object.fromEntries(readTable_('Chapters').map(c => [String(c.chapterId), String(c.name)]));
   const toWelcome = withLock_(() => {
     const rows = readTable_('Organizers').filter(o => o.active === true && o.requestedAt && !o.approvedAt);
@@ -199,5 +205,9 @@ function cleanText_(v, max) {
 }
 
 function lower_(v) { return String(v || '').trim().toLowerCase(); }
+
+/** Script Property HOLD_WELCOME_EMAILS = TRUE: nobody is sent the "You are now an NTP tasting organizer" email
+ *  (e.g. PROD before the season opens). Approvals and new chapters carry on as usual. */
+function welcomeHeld_() { return isTrue_(PROPS.getProperty('HOLD_WELCOME_EMAILS')); }
 
 function isTrue_(v) { return v === true || /^true$/i.test(String(v).trim()); }

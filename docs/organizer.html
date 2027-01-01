@@ -734,7 +734,9 @@ $('#admin').addEventListener('change', e => {
 
 function renderAdmin() {
   const pending = adminData.organizers.filter(o => o.status === 'pending');
-  $('#pendingBox').innerHTML = pending.length ? `<h3>Waiting for approval (${pending.length})</h3>` + pending.map(o => `
+  const held = adminData.welcomeHeld ? '<p style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;color:#78350f"><b>Welcome emails are on hold</b> on this server (Script Property HOLD_WELCOME_EMAILS). ' +
+    'Approving works as usual, but nobody is emailed until it is removed; then everyone approved from the website is welcomed within 10 minutes.</p>' : '';
+  $('#pendingBox').innerHTML = held + (pending.length ? `<h3>Waiting for approval (${pending.length})</h3>` + pending.map(o => `
     <div class="card org-card" data-email="${esc(o.email)}">
       <strong>${esc(o.name)}</strong> · ${esc(o.email)}<br>
       <span class="muted">Requested ${o.requestedAt ? new Date(o.requestedAt).toLocaleDateString() : '—'}</span>
@@ -742,7 +744,7 @@ function renderAdmin() {
       <select class="orgChapter">${chapterOptions(o.chapterId)}</select>${newChapterBox(o.chapterId ? '' : String(o.note || '').replace(/^MemberPress signup( — chapter: )?/, ''))}
       <button data-act="approve">Approve</button>
       <button class="secondary" data-act="reject">Reject</button>
-    </div>`).join('') : '<p class="muted">No requests waiting.</p>';
+    </div>`).join('') : '<p class="muted">No requests waiting.</p>');
   $('#addChapter').innerHTML = chapterOptions('');
   renderOrgList();
 }
@@ -781,7 +783,7 @@ $('#admin').addEventListener('click', async e => {
     switch (b.dataset.act) {
       case 'approve':
         if (!chapterId) return msg('Pick a chapter for ' + o.name + ' first', true);
-        await save(true); text = `${o.name} approved and emailed`; break;
+        text = (await save(true)).held ? `${o.name} approved (welcome email on hold)` : `${o.name} approved and emailed`; break;
       case 'reject':
         if (!confirm(`Reject the request from ${o.name}? They'll be emailed that they weren't approved.`)) return;
         await orgApi('adminDeleteOrganizer', { email: o.email, reject: true }); text = `${o.name} rejected and emailed`; break;
@@ -789,8 +791,8 @@ $('#admin').addEventListener('click', async e => {
         if (!chapterId) return msg('Pick a chapter', true);
         await save(o.status === 'active'); text = `${o.name} moved to the new chapter (signed out so it takes effect)`; break;
       case 'welcome':
-        await orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId: o.chapterId, active: true });   // their current chapter
-        text = `Welcome email sent to ${o.name}`; break;
+        text = (await orgApi('adminSaveOrganizer', { email: o.email, name: o.name, chapterId: o.chapterId, active: true }))   // their current chapter
+          .held ? 'Welcome emails are on hold on this server (HOLD_WELCOME_EMAILS): nothing sent' : `Welcome email sent to ${o.name}`; break;
       case 'deactivate':
         if (!confirm(`Deactivate ${o.name}? They'll be signed out and can't sign in until reactivated.`)) return;
         await save(false); text = `${o.name} deactivated`; break;
@@ -820,7 +822,7 @@ $('#addOrg').onclick = async () => {
     $('#addNoWelcome').checked = false; addOrgLabel();
     $('#addNewChapter').hidden = true; $('#addOrgBox').open = false;
     adminData = await orgApi('adminListOrganizers');
-    renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : 'Organizer added');
+    renderAdmin(); msg(d.welcomed ? 'Organizer added and emailed' : d.held ? 'Organizer added (welcome email on hold)' : 'Organizer added');
   } catch (e) { msg(e.message, true); }
 };
 
