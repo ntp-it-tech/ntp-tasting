@@ -34,7 +34,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - `ADMIN_EMAIL` — ntp-it@americanwinesociety.net; several admins: comma-separated
 - `ENVIRONMENT` — DEV or PROD
 - `ORGANIZER_PAGE_URL` — full URL of organizer.html; the sign-in link in organizer emails (optional, checkSetup warns). On DEV, `CONFIG.ORGANIZER_PAGE_URL` adds `?server=dev` (Dec 31 2026): the live page talks to PROD, so DEV's emails (welcome, "Website approval received (DEV)" → #admin) opened PROD
-- `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now help@ntp-it.on.spiceworks.com (the Spiceworks help desk's email address, set on DEV and PROD Dec 28 2026); its web address https://ntp-it.on.spiceworks.com also works — just change the property. Also on walkthrough slides "Organizers sign in with a code" (screenshot) and "Questions?" (Help: line) — update them if it changes
+- `HELP_CONTACT` — where people get help: an email address (sign-in page shows "Need help? Email …") or an https web address ("Need help? Visit the NTP help desk"). Also named in the "Not approved" email. Comes to the page with `ping`; no link if unset (checkSetup warns). Now help@ntp-it.on.spiceworks.com (the Spiceworks help desk's email address, set on DEV and PROD Dec 28 2026); its web address https://ntp-it.on.spiceworks.com also works — just change the property. Also on walkthrough slides "Organizers sign in with a code" (screenshot) and "Questions?" (Help: line) — update them if it changes; also in the WordPress Reply-To snippet and MemberPress's pending-review welcome email (MemberPress section)
 - `SHOPIFY_SECRET` — shared secret in the Shopify Flow request body (`makeShopifySecret`); without it orders are refused
 - `MEMBERPRESS_SECRET` — shared secret in the WordPress snippet's request body (`makeMemberPressSecret`); without it MemberPress signups are refused. Exact name, no spaces (an old `MP_SECRET` is unused — delete it)
 - `MEMBERPRESS_AUTO_APPROVE` — `TRUE` (set on DEV) = organizers approved on WordPress whose chapter is recognised start active (welcomed by `processApprovals` within 10 min); unset = every one is a pending request in Manage organizers
@@ -49,7 +49,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Signed in, the admin is labelled **NTP Admin — <name>** in the header (never a chapter name; "organizer" means a chapter organizer). Admin buttons sit in an **NTP admin** box at the top of the tastings screen.
 - **The admin only manages; they never create or run tastings** (decided Dec 2026 — no TEST-chapter exception). Their list shows every chapter's tastings (chapter name, "(test)"); opening one is read only (wines, Results, quiz tallies, Delete) — `getEventAdmin.canRun` false → body class `read-only` hides `.run-only` parts; `me.canCreate` false hides the create box. To try a tasting out, sign in as a test-chapter organizer (not the admin). Server: `createEvent` refuses the admin; `requireRunEvent_` / `canRunEvent_` (Auth.gs) on setWines, setStatus, setCurrentWine, setRevealed, newJoinLink, enterScores, getKit, openPresentation, saveEventQuiz, setQuizLive.
 - Admin-only on the organizer page: **Manage organizers** (approve/reject requests, add, change chapter, deactivate, remove; `#admin`), **Manage wines** (incl. spreadsheet import, Shopify SKUs, full-case SKUs), **Wine orders** (Shopify). The admin can also open (read only) and delete any chapter's tastings (`requireOwnEvent_`).
-- Admin(s) get the app's "Website approval received (DEV|PROD): …" email for every website approval (MemberPress section); the WordPress side sends its own (New User Approve "User Approval" at signup).
+- Admin(s) get the app's "Website approval received (DEV|PROD): …" email for every website approval (MemberPress section); the WordPress side sends its own (New User Approve's admin notice at signup, reworded as "[NTP website] New organizer request: check AWS membership, then approve").
 - Adding an admin: active Organizers row (Manage organizers → Add an organizer manually) + their address appended to `ADMIN_EMAIL`; they sign out and in. Admin manual section 10 "Add an admin, or hand over the role".
 - Handing over: add the new person to `ADMIN_EMAIL` (remove the old one when they step down), make sure they have an active Organizers row, and have them sign out and in again. Set `ADMIN_EMAIL` separately in the PROD project.
 
@@ -166,8 +166,59 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - Chapter found/created **and** `MEMBERPRESS_AUTO_APPROVE` = TRUE → `active` TRUE, `approvedAt` empty → `processApprovals` sends the welcome within 10 min.
   - Otherwise (no chapter, or auto-approve off) → pending request (`active` FALSE, `note` = "MemberPress signup — chapter: …"); pick the chapter and approve in **Manage organizers**.
   - Every signup received (approved, pending or `exists`) sends ADMIN_EMAIL one acknowledgment, "Website approval received (DEV|PROD): <name> added to <chapter>" / "…added as a pending request…" / "…already an organizer, nothing changed", with the chapter typed and matched, "NEW chapter" when one was created, and what to do next (`signupAckSubject_` / `signupAckBody_`; Dec 30 2026, replaced the separate "Organizer registered…" and "New chapter … created" emails). A failed email is logged; the row is still saved. The reply also carries `server`.
-- **Website mail (WordPress → anyone) goes out through FluentSMTP** (Dec 31 2026): SMTP `smtp.gmail.com:587` TLS, signed in as ntp-it@americanwinesociety.net with a Google **app password** (made at myaccount.google.com/apppasswords after turning on 2-Step Verification for ntp-it; lives only in FluentSMTP — if exposed, delete it there and make a new one), From forced to ntp-it@americanwinesociety.net "National Tasting Project". Before this the site sent through the web server's own mail: WP Mail Logging showed "Successful" but nothing reached ntp-it (Dec 30–31). Every site email (MemberPress, New User Approve, password resets, the snippet's `wp_mail`) now also appears in ntp-it's Sent folder. **WP Mail Logging** (Plugins → WP Mail Logging → Email Log) records each one. DKIM for americanwinesociety.net: admin.google.com → Apps → Google Workspace → Gmail → Authenticate email (TXT `google._domainkey` in the .net DNS) — do before the season so organizers' inboxes trust it. If ntp-it's password is changed or 2-Step Verification turned off, the app password stops and the site's mail fails silently.
-- WordPress emails per organizer (Dec 31 2026): signup → ntp-it gets MemberPress "** New Signup" and New User Approve "[National Tasting Project] User Approval" (goes to Settings → General → Administration Email Address, now ntp-it; was admin@shantytowndesign.com — plan: untick MemberPress Signup Notice, keep the NUA one), registrant gets MemberPress "** Welcome to National Tasting Project" (pending review). Approve → registrant gets NUA "Registration Approved", ntp-it gets the snippet's and the app's emails, then the app's [NTP-IT] sign-in welcome within 10 min. Ultimate Member is not part of this (being retired: deactivating it Dec 31 2026 changed nothing; its emails never fired for MemberPress signups); page protection is MemberPress Rules.
+- **Website mail (WordPress → anyone) goes out through FluentSMTP** (Dec 31 2026): SMTP `smtp.gmail.com:587` TLS, signed in as ntp-it@americanwinesociety.net with a Google **app password** (made at myaccount.google.com/apppasswords after turning on 2-Step Verification for ntp-it; lives only in FluentSMTP — if exposed, delete it there and make a new one), From forced to ntp-it@americanwinesociety.net "National Tasting Project". Before this the site sent through the web server's own mail: WP Mail Logging showed "Successful" but nothing reached ntp-it (Dec 30–31). Every site email (MemberPress, New User Approve, password resets, the snippet's `wp_mail`) now also appears in ntp-it's Sent folder. **WP Mail Logging** (Plugins → WP Mail Logging → Email Log) records each one. DKIM for americanwinesociety.net: admin.google.com → Apps → Google Workspace → Gmail → Authenticate email (TXT `google._domainkey` in the .net DNS) — do before the season so organizers' inboxes trust it (Jan 1 2027: waiting for the americanwinesociety .org/.net Workspace admins' permission). If ntp-it's password is changed or 2-Step Verification turned off, the app password stops and the site's mail fails silently.
+- WordPress emails per organizer (Jan 1 2027; tested with awsntptesting+mp4 → DEV, six emails): signup → ntp-it gets "[NTP website] New organizer request: check AWS membership, then approve" (New User Approve's admin notice, goes to Settings → General → Administration Email Address, now ntp-it; rewritten by the snippet below), registrant gets MemberPress "** Welcome to National Tasting Project" (pending review; signed with help@ntp-it.on.spiceworks.com — edited in MemberPress → Settings → Emails → Welcome Email, or the membership's Advanced tab if it has its own). MemberPress "** New Signup" (Signup Notice) is switched off. Approve → registrant gets NUA "Registration Approved", ntp-it gets the approval snippet's and the app's emails, then the registrant gets the app's "[NTP-IT] You are now an NTP tasting organizer" within 10 min. Ultimate Member is not part of this (deactivated Dec 31 2026, to be deleted; its emails never fired for MemberPress signups); page protection is MemberPress Rules.
+- **WPCode snippet "New organizer request email"** (PHP, run everywhere; lives only in WordPress) rewrites New User Approve's admin notice (changing it in NUA's settings is a Pro feature) so the admin checks AWS membership before approving. The form's answers are read from `$_POST` because MemberPress saves them to the user only after NUA sends this email:
+  ```php
+  add_filter('new_user_approve_request_approval_subject', function ($subject) {
+    return '[NTP website] New organizer request: check AWS membership, then approve';
+  });
+  add_filter('new_user_approve_request_approval_message', function ($message, $user_login, $user_email) {
+    $u = get_user_by('email', $user_email);
+    $first = $u ? $u->first_name : '';
+    $last  = $u ? $u->last_name  : '';
+    $fields = '';
+    if (class_exists('MeprOptions')) {
+      foreach ((array) MeprOptions::fetch()->custom_fields as $f) {
+        $key = $f->field_key;
+        $v = $u ? get_user_meta($u->ID, $key, true) : '';
+        if (($v === '' || $v === null || $v === array()) && isset($_POST[$key])) $v = wp_unslash($_POST[$key]);
+        if (is_array($v)) $v = implode(', ', array_map(function ($k, $x) { return $x === 'on' ? $k : $x; }, array_keys($v), $v));
+        $v = trim(sanitize_text_field((string) $v));
+        if ($v !== '') $fields .= '  ' . $f->field_name . ': ' . $v . "\n";
+      }
+    }
+    return "A new NTP organizer is waiting for approval.\n\n" .
+      "Name:  $first $last\n" . "Email: $user_email\n" .
+      ($fields ? "From the registration form:\n$fields" : '') . "\n" .
+      "1. CHECK THEY ARE AN AWS MEMBER\n" .
+      "   AWS Membership Directory (AWS admin login needed to see emails):\n" .
+      "   https://members.americanwinesociety.org/membership/directory\n" .
+      "   Search  First name: $first   Last name: $last   (and their chapter)\n" .
+      "   Can't check? Ask an AWS admin before approving.\n\n" .
+      "2. APPROVE OR DENY\n" .
+      "   " . admin_url('admin.php?page=new-user-approve-admin#/action=users/tab=pending-users') . "\n\n" .
+      "Approving gives them the organizer pages and sends them to the scoring app " .
+      "(awsntptesting… test addresses go to DEV, everyone else to PROD).";
+  }, 10, 3);
+  ```
+- **WPCode snippet "Reply-To: NTP help desk"** (Jan 1 2027; FluentSMTP has no Reply-To setting): replies to the site's emails go to the Spiceworks help desk; emails addressed to ntp-it (admin notices) keep replying to ntp-it. Change the address here if HELP_CONTACT changes.
+  ```php
+  add_filter('wp_mail', function ($args) {
+    $to = is_array($args['to']) ? implode(',', $args['to']) : (string) $args['to'];
+    if (stripos($to, 'ntp-it@americanwinesociety.net') !== false) return $args;
+    $headers = $args['headers'];
+    if (!is_array($headers)) {
+      $headers = $headers ? explode("\n", str_replace("\r\n", "\n", $headers)) : [];
+    }
+    foreach ($headers as $h) {
+      if (stripos(trim($h), 'reply-to:') === 0) return $args;   // one is already set: leave it
+    }
+    $headers[] = 'Reply-To: NTP Help <help@ntp-it.on.spiceworks.com>';
+    $args['headers'] = $headers;
+    return $args;
+  });
+  ```
 - Test signups must use `awsntptesting+mpN@gmail.com`: any other address (e.g. awsntp@gmail.com) is sent to PROD and creates a real organizer + chapter there. MemberPress shows the login without the `+` (WordPress strips it from usernames); the email keeps it.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
 - Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays; the snippet sends it to DEV), approve in New User Approve, check DEV's Organizers row.
