@@ -17,7 +17,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
   - `Auth.gs` organizer code sign-in + sessions; taster access (event token + PIN, or member token)
   - `Events.gs`, `Scores.gs`, `Stats.gs`, `Kit.gs` (slide map, offline PDFs), `Db.gs` (sheet-as-table helpers, lock)
   - `Config.gs` constants + `SHEETS` (tab names and header columns — the schema)
-  - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow; `MemberPress.gs` organizer signups from the WordPress site
+  - `Season.gs` startNewSeason (yearly fresh master sheet); `Shopify.gs` wine orders from Shopify Flow; `MemberPress.gs` organizer signups from the WordPress site; `Survey.gs` the registration form's survey answers (SurveyAnswers tab, one row per answer; SurveyTally tab = QUERY formulas counting multiple-choice answers and listing written ones, test addresses left out; both tabs made on first use or by setupMasterSheets; emptied by startNewSeason, test rows removed by Clear test data)
   - `Setup.gs` setupMasterSheets, installTriggers; `CheckSetup.gs` checkSetup() health report; `Backup.gs` nightly master-sheet backup; `Tests.gs` (DEV only)
   - `Clear.gs` adminClearData — **Clear test data…** (red button in the NTP admin box, Dec 30 2026): wipes test clutter from that server's master sheet. Preview counts → warning "THIS WILL REMOVE ALL INFORMATION on DEV|PROD … Do you want to proceed?" → type CLEAR. Backs up the master first (`backupMasterSheet`; nothing cleared if that fails). Removes all tastings (Events, EventWines, Tasters, Scores, their presentation copies), QuizAnswers, tastings' own quiz questions, NationalStats, Orders, Members, **the whole Chapters tab**, every session but the caller's, and test organizers (`awsntptesting…@gmail.com`, `ntptest+…@example.com`). Keeps Wines, national quiz questions and every other organizer **with chapterId emptied** — the admin re-assigns chapters in Manage organizers. Organizers with no chapter see "No chapter yet" and `createEvent` refuses them. Re-add awsntptesting before running tools/e2e.mjs: on DEV (http://127.0.0.1:5500/organizer.html or `?server=dev` — the live site is PROD since `LIVE_SITE_USES_PROD = true`), Manage organizers → Add an organizer manually, chapter **New private test chapter** (not an old CH-… ID: Chapters was emptied, and `createEvent` refuses a chapter that isn't in the tab), Don't send a welcome email. Done Dec 31 2026 (chapter "Test – awsntp"); e2e then passed 92/92.
 - clasp 3 (3.4.x). Project files in the top folder: `.clasp-dev.json` and `.clasp-prod.json` (both `rootDir: src`), picked with `-P`: `clasp -P .clasp-dev.json push`. PROD also needs `-I .claspignore-prod` (excludes Tests.gs). There is no plain `.clasp.json`, so a bare `clasp push` refuses — on purpose. The VS Code tasks and `npm run push:dev|push:prod` carry the right flags.
@@ -141,10 +141,26 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
       ? 'https://script.google.com/macros/s/<DEV deployment ID>/exec'
       : 'https://script.google.com/macros/s/<PROD deployment ID>/exec';
     $secret = $isTest ? 'XXX' /* DEV MEMBERPRESS_SECRET */ : 'XXX' /* PROD MEMBERPRESS_SECRET */;
+    // The form's other questions → the app's SurveyAnswers / SurveyTally tabs (Survey.gs). Labels, not slugs.
+    $answers = [];
+    if (class_exists('MeprOptions')) {
+      foreach ((array) MeprOptions::fetch()->custom_fields as $f) {
+        if ($f->field_key === 'mepr_chapter_name_and_state_e_g_hudson_ma') continue;   // sent as 'chapter'
+        $v = get_user_meta($user->ID, $f->field_key, true);
+        if ($v === '' || $v === null || $v === array()) continue;
+        $labels = ['on' => 'Yes'];
+        foreach ((array) (isset($f->options) ? $f->options : []) as $o) $labels[$o->option_value] = $o->option_name;
+        $vals = [];
+        foreach ((array) $v as $k => $x) $vals[] = ($x === 'on' && is_string($k)) ? $k : $x;   // checkboxes: ['march' => 'on']
+        $vals = array_map(function ($x) use ($labels) { return isset($labels[$x]) ? $labels[$x] : $x; }, $vals);
+        $answers[] = ['question' => $f->field_name, 'answer' => is_array($v) ? $vals : $vals[0], 'type' => $f->field_type];
+      }
+    }
     $res = wp_remote_post($url, [
       'headers' => ['Content-Type' => 'text/plain'],
       'body'    => wp_json_encode(['action' => 'memberpressSignup', 'secret' => $secret,
-        'email' => $user->user_email, 'first' => $user->first_name, 'last' => $user->last_name, 'chapter' => $chapter]),
+        'email' => $user->user_email, 'first' => $user->first_name, 'last' => $user->last_name, 'chapter' => $chapter,
+        'answers' => $answers]),
       'timeout'     => 15,
       'redirection' => 0,   // Apps Script answers with a redirect; fetch it below with GET
     ]);
@@ -230,7 +246,8 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 - Test signups must use `awsntptesting+mpN@gmail.com`: any other address (e.g. awsntp@gmail.com) is sent to PROD and creates a real organizer + chapter there. MemberPress shows the login without the `+` (WordPress strips it from usernames); the email keeps it.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
 - Test addresses `ntptest+…@example.com` send no admin email (quiet test signups); any other address is handled normally. Real end-to-end test: sign up on the website as `awsntptesting+mpN@gmail.com` (new N each time — the WordPress user stays; the snippet sends it to DEV), approve in New User Approve, check DEV's Organizers row.
-- Test on DEV: `testMemberPressSignup` in the editor (17 checks, incl. creating chapter "Zzqtest Town MA" and deleting it; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists` (+ "new chapter …").
+- **Survey answers** (Jan 1 2027): the snippet also sends `answers` (every other MemberPress custom field: `question` = its label, `answer` = the option's label or the text, a list for checkboxes, `type` = MemberPress field type). `saveSurveyAnswers_` (Survey.gs) writes them to SurveyAnswers for approved, pending and `exists` alike, replacing that email's earlier rows; email-type fields (Chapter Chair, Secondary contact) are skipped; `isTest` = awsntptesting…, `…+testing@`/`…-testing@`, ntptest+…@example.com. A failure is logged and never stops the signup. The reply carries `surveyAnswers` (rows saved). Registrations approved before the snippet sent answers have none.
+- Test on DEV: `testMemberPressSignup` in the editor (22 checks incl. 5 survey ones, incl. creating chapter "Zzqtest Town MA" and deleting it; needs `makeMemberPressSecret` run once). It uses `ntptest+mpN@example.com` and deletes only those rows. Execution log line per signup: `memberpressSignup <email>: pending|approved|exists` (+ "new chapter …").
 - Code: `src/MemberPress.gs`.
 
 ## Manuals (not public)

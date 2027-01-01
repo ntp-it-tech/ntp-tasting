@@ -24,6 +24,7 @@ function setupMasterSheets() {
     }
   });
   Object.keys(CHECKBOX_COLUMNS).forEach(name => tidyCheckboxes_(ss.getSheetByName(name), name));
+  ensureSurveyTabs_();   // SurveyTally's formulas (Survey.gs)
   console.log('Sheets ready');
 }
 

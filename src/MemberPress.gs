@@ -4,7 +4,8 @@
  * A WPCode PHP snippet on the WordPress site listens for the New User Approve plugin's approval
  * (new_user_approve_user_approved) and POSTs JSON to the web app's /exec URL (snippet text: CLAUDE.md):
  *   { action: 'memberpressSignup', secret: '<MEMBERPRESS_SECRET>',
- *     email, first, last, chapter }        // chapter = chapterId or chapter name from the signup form
+ *     email, first, last, chapter,         // chapter = chapterId or chapter name from the signup form
+ *     answers: [{ question, answer, type }] }   // the form's other questions → SurveyAnswers (Survey.gs)
  *
  * Each new registration becomes an Organizers row, using the normal request/approval flow (Organizers.gs):
  *  - chapter typed as "Name ST" (e.g. Hudson MA) → that chapter, created in the Chapters tab if it is new
@@ -35,9 +36,20 @@ function memberpressSignup(p) {
   const autoOn = isTrue_(PROPS.getProperty('MEMBERPRESS_AUTO_APPROVE'));
   const quiet = /^ntptest\+[^@]*@example\.com$/.test(email);   // test signups only (not e.g. awsntptesting@…)
 
+  // The registration form's survey answers (Survey.gs). A failure here never stops the signup itself.
+  let surveyRows = 0;
+  const saveSurvey = chapterId => {
+    try { surveyRows = saveSurveyAnswers_(email, chapterId, p.answers); }
+    catch (e) { console.error('memberpressSignup: survey answers not saved: ' + e); }
+  };
+
   // Inside the lock, so two signups for the same new chapter can't create it twice.
   const out = withLock_(() => {
-    if (findOne_('Organizers', o => lower_(o.email) === email)) return { result: 'exists', chapter: null, created: false };
+    const existing = findOne_('Organizers', o => lower_(o.email) === email);
+    if (existing) {
+      saveSurvey(String(existing.chapterId || ''));
+      return { result: 'exists', chapter: null, created: false };
+    }
     const found = chapterForSignup_(chapterText);
     const chapter = found.chapter;
     const autoApprove = autoOn && !!chapter;
@@ -46,6 +58,7 @@ function memberpressSignup(p) {
       requestedAt: new Date(), approvedAt: '',
       note: cleanText_('MemberPress signup' + (chapterText ? ' — chapter: ' + chapterText : ''), 300),
     }]);
+    saveSurvey(chapter ? chapter.chapterId : '');
     return { result: autoApprove ? 'approved' : 'pending', chapter, created: found.created };
   });
   const { result, chapter, created } = out;
@@ -56,8 +69,9 @@ function memberpressSignup(p) {
                     signupAckBody_(result, name, email, chapterText, chapter, created)); }
     catch (e) { console.error('memberpressSignup: admin email failed: ' + e); }   // the row is saved anyway
   }
-  console.log(`memberpressSignup ${email}: ${result}${chapter ? ' → ' + chapter.chapterId : ''}${created ? ' (new chapter ' + chapter.name + ')' : ''}`);
-  return { result, chapterId: chapter ? chapter.chapterId : null, newChapter: created, server: CONFIG.ENVIRONMENT };
+  console.log(`memberpressSignup ${email}: ${result}${chapter ? ' → ' + chapter.chapterId : ''}${created ? ' (new chapter ' + chapter.name + ')' : ''}, ${surveyRows} survey answer(s)`);
+  return { result, chapterId: chapter ? chapter.chapterId : null, newChapter: created, surveyAnswers: surveyRows,
+           server: CONFIG.ENVIRONMENT };
 }
 
 /** Subject of the admin acknowledgment, e.g. "Website approval received (PROD): Jane Doe added to Hudson MA". */

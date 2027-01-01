@@ -50,6 +50,8 @@ function adminClearData(p, ctx) {
     rewriteTab_('Sessions', sessions.filter(s => s.token === myToken));
     const kept = readTable_('Organizers').filter(o => !isTestOrg(o)).map(o => Object.assign(o, { chapterId: '' }));
     rewriteTab_('Organizers', kept);
+    if (ss_().getSheetByName('SurveyAnswers'))   // test addresses' survey answers (Survey.gs); real organizers' stay
+      rewriteTab_('SurveyAnswers', readTable_('SurveyAnswers').filter(r => !isTrue_(r.isTest)));
     SpreadsheetApp.flush();
     return counts;
   });

@@ -51,6 +51,7 @@ function testMemberPressSignup() {
   const cleanup = () => withLock_(() => {
     deleteRows_('Organizers', r => /^ntptest\+mp\d+@example\.com$/.test(lower_(r.email)));
     deleteRows_('Chapters', c => /^Zzqtest /.test(String(c.name)));   // chapters made by the new-chapter checks
+    if (ss_().getSheetByName('SurveyAnswers')) deleteRows_('SurveyAnswers', r => /^ntptest\+mp\d+@example\.com$/.test(lower_(r.email)));
   });
   const out = [];
   const check = (label, cond, detail) => out.push((cond ? 'PASS  ' : 'FAIL  ') + label + '  ' + JSON.stringify(detail));
@@ -89,6 +90,25 @@ function testMemberPressSignup() {
       r = post({ secret, email: 'ntptest+mp3@example.com', first: 'By', last: 'Id', chapter: chap.chapterId });
       check('chapter matched by chapterId', r.ok && r.data.chapterId === chap.chapterId, r.data);
     }
+
+    // Survey answers (Survey.gs): saved one row per answer, contact emails skipped, a repeat signup replaces them.
+    const answers = [
+      { question: 'Did your chapter take part in 2026 NTP?', answer: 'Yes', type: 'radios' },
+      { question: 'Which months?', answer: ['March', 'April'], type: 'checkboxes' },
+      { question: 'Your Chapter Chair Email Address', answer: 'chair@example.com', type: 'email' },
+      { question: 'If No, what kept your chapter from taking part?', answer: 'Zzq written answer', type: 'text' },
+    ];
+    r = post({ secret, email: 'ntptest+mp7@example.com', first: 'Survey', last: 'Test', chapter: 'Nowhere Zzzq', answers });
+    let saved = findRows_('SurveyAnswers', a => lower_(a.email) === 'ntptest+mp7@example.com');
+    check('survey: 4 rows saved (2 ticked months), email field skipped',
+          r.ok && r.data.surveyAnswers === 4 && saved.length === 4 && !saved.some(a => /chair@/.test(a.answer)), r.data);
+    check('survey: test address marked isTest', saved.every(a => a.isTest === true), saved.map(a => a.isTest));
+    check('survey: SurveyTally tab exists', !!ss_().getSheetByName('SurveyTally'), '');
+    r = post({ secret, email: 'ntptest+mp7@example.com', first: 'Survey', chapter: '', answers: [answers[0]] });
+    saved = findRows_('SurveyAnswers', a => lower_(a.email) === 'ntptest+mp7@example.com');
+    check('survey: repeat signup replaces the answers', r.ok && r.data.result === 'exists' && saved.length === 1, saved.length);
+    check('survey: isTestSignupEmail_', isTestSignupEmail_('kristin+testing@gmail.com') && isTestSignupEmail_('k-testing@yahoo.com') &&
+          !isTestSignupEmail_('kristin@gmail.com'), '');
 
     r = post({ secret: 'wrong', email: 'ntptest+mp4@example.com' });
     check('wrong secret refused', !r.ok && r.error === 'Not allowed', r);

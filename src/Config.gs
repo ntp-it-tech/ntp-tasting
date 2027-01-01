@@ -101,6 +101,8 @@ const SHEETS = {
   QuizQuestions: ['questionId', 'eventId', 'position', 'question', 'choiceA', 'choiceB', 'choiceC', 'choiceD', 'answer',
                   'difficulty', 'topic', 'explanation', 'source', 'points'],
   QuizAnswers:   ['eventId', 'questionId', 'tasterId', 'choice', 'timestamp'],
+  // Registration survey (Survey.gs): one row per answer; the SurveyTally tab counts them with formulas.
+  SurveyAnswers: ['receivedAt', 'email', 'chapterId', 'question', 'answer', 'fieldType', 'isTest'],
 };
 
 /** TRUE/FALSE columns shown as checkboxes, only on rows that hold data (empty rows stay empty). */
