@@ -86,6 +86,7 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
 ## Testing timeline before launch (set Jan 1 2027)
 - **Tester instructions**: Claude Doc "NTP scoring app: tester instructions" (owned by ntp-it, private until shared): https://claude.ai/artifact/JBefPDMeKMB7HXXWVi4c2i — Part 1 registering, Part 2 the app, what to send back, help table. Comments go to the help desk (HELP_CONTACT).
 - **Now → Jan 10 2027: Part 1, registration on PROD.** Testers register on the real website (https://ntp.americanwinesociety.org/register/organizer/) with a **+testing alias of their own email** (e.g. kristin+testing@gmail.com; Yahoo: kristin-testing@; a spare address if their provider takes neither) → PROD (only awsntptesting… goes to DEV). The alias keeps their plain address free for a real registration later: a used address is refused by WordPress and gets `exists` from the app, whose chapter it then never changes. Real organizers type their real chapter (it stays, and their real registration joins it); others "Zztest ST" (remove those chapters afterwards). Clean-up = remove every `+testing` organizer in Manage organizers and delete those WordPress users (usernames show without the `+`). Admin checks AWS membership and approves in New User Approve. `HOLD_WELCOME_EMAILS` = TRUE on PROD first, so they get the two website emails but no [NTP-IT] welcome. Comments due Jan 10.
+- **Jan 9–17 2027: website signups auto-approved** (WPCode snippet "NTP auto-approve organizers Jan 9–17", MemberPress section); review the new organizers on Jan 18.
 - **Jan 15 2027: registration opens** to all organizers. Keep `HOLD_WELCOME_EMAILS` on: organizers register and are approved but get no sign-in email yet (organizer manual section 1 and walkthrough slide 4 say it comes "when the app opens for the season").
 - **From ~Jan 22 2027: Part 2, the app on DEV.** Admin adds each tester on DEV (`organizer.html?server=dev` → Manage organizers → Add an organizer manually, the same +testing address, Add and email them) → DEV's welcome with the `?server=dev` link. They test tastings there only.
 - **After app testing:** fix what it finds (DEV, then PROD), Clear test data on DEV, remove the `+testing` organizers (and WordPress users) and Zztest chapters on PROD, then delete `HOLD_WELCOME_EMAILS` on PROD → everyone approved from the website meanwhile gets the welcome within 10 min (hand-added ones: Send welcome email).
@@ -242,6 +243,47 @@ Owner/maintainer: Michael (mblake). Accounts and decisions below were set in Nov
     $args['headers'] = $headers;
     return $args;
   });
+  ```
+- **WPCode snippet "NTP auto-approve organizers Jan 9–17"** (Jan 2 2027; PHP, Run Everywhere; lives only in WordPress): from Jan 9 to Jan 17 2027 (site time) every organizer signup is approved automatically **through New User Approve** (`approve_user` on MemberPress's `mepr-signup`, only while `pw_user_status` is pending and a chapter is saved), so Registration Approved, the approval snippet (→ app) and ntp-it's emails run as after a manual approval. `awsntptesting…` addresses are auto-approved from now until Jan 17 so it can be tested (passed on DEV with awsntptesting+mp7, Jan 2 2027). During the window ntp-it's notice becomes "[NTP website] New organizer auto-approved: check AWS membership" (non-members: deny in NUA, delete the WordPress user, remove in Manage organizers). After Jan 17 it does nothing; delete it. Needs PROD's `MEMBERPRESS_AUTO_APPROVE` = TRUE, else auto-approved people land as pending requests in Manage organizers. On Jan 18 review NUA's approved users and PROD's Organizers and Chapters (non-members, spam, misspelt chapters) before `HOLD_WELCOME_EMAILS` is removed. Deactivating NUA instead would stop the approval snippet, so nobody would reach the app. WPCode: switching a snippet Active needs a Save too.
+  ```php
+  if (!function_exists('ntp_auto_approve_now')) {
+    function ntp_auto_approve_now($email) {
+      $today = current_time('Y-m-d');
+      if ($today >= '2027-01-09' && $today <= '2027-01-17') return true;
+      return $today <= '2027-01-17' && (bool) preg_match('/^awsntptesting(\+[^@]*)?@gmail\.com$/i', (string) $email);
+    }
+  }
+  add_action('mepr-signup', function ($txn) {
+    $user_id = isset($txn->user_id) ? (int) $txn->user_id : 0;
+    $user = $user_id ? get_userdata($user_id) : false;
+    if (!$user || !ntp_auto_approve_now($user->user_email)) return;
+    if (get_user_meta($user_id, 'pw_user_status', true) !== 'pending') return;
+    if (!get_user_meta($user_id, 'mepr_chapter_name_and_state_e_g_hudson_ma', true)) {
+      error_log('NTP auto-approve: no chapter saved yet for ' . $user->user_email . ', left pending');
+      return;
+    }
+    if (!function_exists('pw_new_user_approve')) { error_log('NTP auto-approve: New User Approve not active'); return; }
+    $nua = pw_new_user_approve();
+    if (method_exists($nua, 'approve_user'))           $nua->approve_user($user_id);
+    elseif (method_exists($nua, 'update_user_status')) $nua->update_user_status($user_id, 'approve');
+    else { error_log('NTP auto-approve: no approve function in New User Approve'); return; }
+    error_log('NTP auto-approve: approved ' . $user->user_email);
+  }, 20);
+  add_filter('new_user_approve_request_approval_subject', function ($subject) {
+    $email = isset($_POST['user_email']) ? sanitize_email(wp_unslash($_POST['user_email'])) : '';
+    return ntp_auto_approve_now($email) ? '[NTP website] New organizer auto-approved: check AWS membership' : $subject;
+  }, 20);
+  add_filter('new_user_approve_request_approval_message', function ($message, $user_login, $user_email) {
+    if (!ntp_auto_approve_now($user_email)) return $message;
+    $message = str_replace('A new NTP organizer is waiting for approval.',
+      "A new NTP organizer registered and was APPROVED AUTOMATICALLY (auto-approval runs Jan 9–17).\n" .
+      "They already have the organizer pages and are on their way to the scoring app.\n" .
+      "Not an AWS member? Deny them in New User Approve (link in step 2), delete the WordPress user,\n" .
+      "and remove them in Manage organizers on the scoring app.", $message);
+    $message = str_replace("Can't check? Ask an AWS admin before approving.", "Can't check? Ask an AWS admin.", $message);
+    $message = str_replace('tab=pending-users', 'tab=approved-users', $message);   // they are already approved
+    return str_replace('2. APPROVE OR DENY', '2. NOT A MEMBER? DENY THEM HERE', $message);
+  }, 20, 3);
   ```
 - Test signups must use `awsntptesting+mpN@gmail.com`: any other address (e.g. awsntp@gmail.com) is sent to PROD and creates a real organizer + chapter there. MemberPress shows the login without the `+` (WordPress strips it from usernames); the email keeps it.
 - An email already in Organizers is never changed (reply `exists`) — the admin may have deactivated it on purpose.
